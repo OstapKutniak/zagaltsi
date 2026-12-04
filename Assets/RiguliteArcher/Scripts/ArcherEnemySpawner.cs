@@ -33,7 +33,7 @@ namespace Art.RiguliteArcher {
         /// An enemy with its health multiplied. The pack's enemy takes its health from maxHealth in Awake, so the
         /// copy is made under a switched-off parent (Awake waits), given the new maxHealth and only then let out.
         private PackEnemy Make(PackEnemy prefab, Vector3 point, Quaternion rot, float health) {
-            int scaled = Mathf.Max(1, Mathf.FloorToInt(prefab.maxHealth * health + 0.5f));
+            int scaled = Mathf.Max(1, Mathf.CeilToInt(prefab.maxHealth * health - 0.5f));   // halves round down: 2.5 -> 2
             if (scaled == prefab.maxHealth)
                 return Instantiate(prefab, point, rot);
             if (_nursery == null) {
