@@ -6,6 +6,12 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/RiguliteArcher/Scenes/Archer_Menu.unity
+    guid: f3514632881bc3444a8be619b7715527
+  - enabled: 1
+    path: Assets/RiguliteArcher/Scenes/Archer_Pack_Playground.unity
+    guid: dc769899bfbd55f40b57f9c1446c1b4a
+  - enabled: 1
     path: Assets/RetroStyleGames/RogueliteArcherKit/URP/Scenes/Archer_Overview_URP.unity
     guid: 72da4f15a764d7f47a2b170483cd430c
   - enabled: 1

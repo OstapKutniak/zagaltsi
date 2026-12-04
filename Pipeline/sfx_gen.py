@@ -929,6 +929,25 @@ save("freeze", dry(freeze()), 0.45)
 save("ignite", dry(ignite()), 0.5)
 variants("burn_tick", lambda v: dry(burn_tick(v)), 2, 0.4)
 
+# ------------------------------------------------------------------ the main menu
+def campfire():
+    # a fire at night, looping: a low breathing roar, a steady fine crackle and a few louder pops of resin
+    d = 8.0
+    t = tt(d)
+    breath = 0.75 + 0.25 * np.sin(2 * np.pi * t / 4.0) + 0.12 * np.sin(2 * np.pi * t / 1.6 + 1.0)
+    roar = lp(hp(noise(d), 60), 420) * breath
+    hiss = bp(noise(d), 900, 3200) * (0.5 + 0.5 * breath) * 0.25
+    fine = crackle(d, 55, 1800, 7500, 0.0016)
+    pops = crackle(d, 5, 500, 3000, 0.006)
+    x = place((roar, 0, 0.9), (hiss, 0, 0.5), (fine, 0, 0.5), (pops, 0, 0.8))
+    # the end runs into the start, so the loop has no seam
+    k = int(0.6 * SR)
+    ramp = np.linspace(0.0, 1.0, k)
+    head = x[:k] * ramp + x[-k:] * (1.0 - ramp)
+    return np.concatenate([head, x[k:-k]])
+
+save("campfire", dry(campfire()), 0.4, tail_fade=0.0005, loop=True)
+
 with open(os.path.join(OUT, "_levels.txt"), "w") as f:
     for name, d, peak, rms in levels:
         f.write("%-18s %5.2f s  peak %.2f  rms %.3f\n" % (name, d, peak, rms))

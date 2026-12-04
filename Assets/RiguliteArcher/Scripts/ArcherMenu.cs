@@ -1,0 +1,591 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+
+namespace Art.RiguliteArcher {
+    /// The main menu ("Project Wardens"): a clearing by a campfire at night, the archers sitting around it, a dark
+    /// foggy forest far behind, the logo and four buttons.
+    ///
+    /// Everything is built here at start; the scene (Scenes/Archer_Menu, made by ArcherMenuSetup) holds only the
+    /// camera and this component. How it is put together, back to front:
+    ///   - the forest: flat pictures hung behind each other with fog sheets between them (RiguliteArcher/Menu Layer).
+    ///     They shift against each other with the mouse and drift slowly by themselves - the parallax;
+    ///   - the clearing: ONE painting of ground, log, stump and fire pit, made for exactly this camera, laid by
+    ///     screen position over real geometry (RiguliteArcher/Menu Plate). It looks like a flat picture, but the
+    ///     log and the stump have true depth, so a leg or a cape that gets behind them is hidden by them;
+    ///   - the archers: the game model, the sitting clips, lit by the fire (RiguliteArcher/Menu Character);
+    ///   - the fire: particles and a glow, flickering together with the light on everything else;
+    ///   - the logo, the buttons and the settings scroll: pictures in front of the camera, sized from the screen height.
+    /// Art lives in Resources/ArcherMenu (made by Pipeline/menu_art.py and menu_scene.py). The camera, the seats and
+    /// the fire are the numbers the painting was rendered with: change them together with the painting.
+    public class ArcherMenu : MonoBehaviour {
+        private const string Art = "ArcherMenu/";
+        private static readonly int FireId = Shader.PropertyToID("_ArcherMenuFire");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
+
+        [Header("Set by ArcherMenuSetup")]
+        [SerializeField] private GameObject _archerModel;
+        [SerializeField] private RuntimeAnimatorController _controller;
+        [SerializeField] private Texture2D _atlas;
+        [Tooltip("Scene the game starts in (must be in Build Settings)")]
+        [SerializeField] private string _gameScene = "Archer_Pack_Playground";
+
+        [Header("Camera - the painted clearing was rendered for exactly this view")]
+        [SerializeField] private Vector3 _cameraPos = new(0f, 1.30f, -5f);
+        [SerializeField] private Vector3 _cameraLookAt = new(0f, 0.62f, 0f);
+        [SerializeField] private float _fieldOfView = 28f;
+
+        [Header("Who sits where")]
+        [SerializeField] private Vector3 _fire = new(-0.55f, 0f, 0.05f);
+        [Tooltip("On the log")]
+        [SerializeField] private Vector3 _seat1 = new(-1.45f, 0f, 0.40f);
+        [SerializeField] private Vector3 _facing1 = new(0.7071f, 0f, -0.7071f);
+        [Tooltip("On the stump")]
+        [SerializeField] private Vector3 _seat2 = new(0.3155f, 0f, 0.0859f);
+        [SerializeField] private Vector3 _facing2 = new(-0.95f, 0f, -0.31f);
+        [Tooltip("Outfit of the archers in the menu (0..3)")]
+        [SerializeField, Range(0, 3)] private int _grade = 3;
+        [Tooltip("Is the second player (purple) at the fire. For now a test switch; later the lobby decides")]
+        [SerializeField] private bool _secondSeated = true;
+        [SerializeField] private KeyCode _secondKey = KeyCode.Alpha2;
+
+        [Header("Look")]
+        [SerializeField] private Color _dark = new(0.012f, 0.022f, 0.035f);
+        [SerializeField] private Color _fog = new(0.038f, 0.072f, 0.098f);
+        [Tooltip("How bright the far forest picture is")]
+        [SerializeField, Range(0f, 1f)] private float _backLight = 0.18f;
+        [Tooltip("How thick the fog between the forest layers is")]
+        [SerializeField, Range(0f, 1f)] private float _fogAmount = 0.5f;
+        [SerializeField, ColorUsage(false, true)] private Color _fireColor = new(1f, 0.5f, 0.14f);
+        [Tooltip("How much the fire flickers")]
+        [SerializeField, Range(0f, 0.5f)] private float _flicker = 0.14f;
+
+        [Header("Parallax")]
+        [Tooltip("How far the nearest forest layer moves with the mouse (part of the screen height)")]
+        [SerializeField] private float _parallax = 0.022f;
+        [Tooltip("The same, by itself, slowly")]
+        [SerializeField] private float _drift = 0.012f;
+
+        [Header("Buttons (in screen heights)")]
+        [Tooltip("Distance of the button column from the right edge")]
+        [SerializeField] private float _buttonsFromRight = 0.30f;
+        [SerializeField] private float _buttonWidth = 0.38f;
+        [SerializeField] private float _buttonsTop = 0.61f;
+        [SerializeField] private float _buttonStep = 0.15f;
+        [SerializeField] private float _logoWidth = 0.66f;
+        [SerializeField] private float _logoY = 0.82f;
+
+        private class Layer {
+            public Transform T;
+            public Vector3 Base;
+            public float Move;             // 0 far ... 1 nearest
+            public float Height;           // frustum height where it hangs
+        }
+
+        private class Item {
+            public Transform T;
+            public Material M;
+            public float Anchor, X, Y, W, Aspect;      // anchor 0..1 across the screen; X, Y, W in screen heights
+            public int Group;                          // 0 always, 1 main menu, 2 settings
+            public System.Action Click;
+            public System.Func<bool> Shown;
+            public float Hover, Alpha = 1f;
+            public Rect Pixels;
+        }
+
+        private readonly List<Layer> _layers = new();
+        private readonly List<Item> _items = new();
+        private readonly List<Material> _mats = new();
+        private readonly GameObject[] _archers = new GameObject[2];
+        private Camera _cam;
+        private Transform _root, _second, _secondShadow, _glow;
+        private Material _glowMat;
+        private Vector2 _mouse;
+        private bool _built, _settings, _full;
+        private int _volume = 5;
+        private float _noteUntil = -1f;
+        private Item _over;
+
+        public GameObject ArcherAt(int i) => _archers[Mathf.Clamp(i, 0, 1)];
+        public Camera View => _cam;
+
+        private void Awake() {
+            Build();
+            _volume = Mathf.Clamp(PlayerPrefs.GetInt("ArcherMenu.Volume", 5), 0, 5);
+            AudioListener.volume = _volume / 5f;
+            _full = Screen.fullScreen;
+            Time.timeScale = 1f;
+            Cursor.visible = true;
+            Cursor.lockState = CursorLockMode.None;
+            ArcherAudio.Loop("campfire", 0.55f);
+        }
+
+        /// Makes the whole menu. Also called by the editor to render a preview without entering Play.
+        public void Build() {
+            if (_built)
+                return;
+            _built = true;
+            _root = new GameObject("MenuWorld").transform;
+            _root.SetParent(transform, false);
+            SetUpCamera();
+            Shader.SetGlobalVector(FireId, new Vector4(_fire.x, _fire.y + 0.35f, _fire.z, 1f));
+            BuildForest();
+            BuildClearing();
+            BuildArchers();
+            BuildFire();
+            BuildUi();
+            Tick(0f, new Vector2(0.5f, 0.5f), 0f);
+        }
+
+        // ------------------------------------------------------------------ helpers
+        private Texture2D Tex(string name) {
+            var t = Resources.Load<Texture2D>(Art + name);
+            if (t == null) Debug.LogWarning("[ArcherMenu] Resources/" + Art + name + " is missing");
+            return t;
+        }
+
+        private Material Mat(string shader, int queue) {
+            Shader s = Shader.Find(shader);
+            if (s == null) {
+                Debug.LogWarning("[ArcherMenu] shader " + shader + " is missing");
+                s = Shader.Find("Sprites/Default");
+            }
+            var m = new Material(s) { name = "ArcherMenu" };
+            if (queue > 0) m.renderQueue = queue;
+            _mats.Add(m);
+            return m;
+        }
+
+        /// a flat picture: texture x tint; test 8 = always on top of what is drawn before it, 4 = behind nearer things
+        private Material Picture(Texture tex, Color tint, int queue, int test = 8) {
+            Material m = Mat("RiguliteArcher/Menu Layer", queue);
+            m.SetTexture("_MainTex", tex);
+            m.SetColor(ColorId, tint);
+            m.SetFloat("_ZTest", test);
+            return m;
+        }
+
+        private Material Glow(Texture tex, Color color, float intensity) {
+            Material m = Mat("RiguliteArcher/Additive Glow", 0);
+            m.SetTexture("_MainTex", tex);
+            m.SetColor(ColorId, color);
+            m.SetFloat(IntensityId, intensity);
+            return m;
+        }
+
+        private float FrustumHeight(float depth) => 2f * depth * Mathf.Tan(_fieldOfView * 0.5f * Mathf.Deg2Rad);
+
+        private void SetUpCamera() {
+            _cam = Camera.main;
+            if (_cam == null) _cam = FindFirstObjectByType<Camera>();
+            if (_cam == null) {
+                var go = new GameObject("Main Camera") { tag = "MainCamera" };
+                _cam = go.AddComponent<Camera>();
+                go.AddComponent<AudioListener>();
+            }
+            Transform t = _cam.transform;
+            t.position = _cameraPos;
+            t.rotation = Quaternion.LookRotation(_cameraLookAt - _cameraPos, Vector3.up);
+            _cam.orthographic = false;
+            _cam.fieldOfView = _fieldOfView;
+            _cam.nearClipPlane = 0.1f;
+            _cam.farClipPlane = 120f;
+            _cam.clearFlags = CameraClearFlags.SolidColor;
+            _cam.backgroundColor = _dark;
+        }
+
+        // ------------------------------------------------------------------ the forest, far in the dark
+        /// scale and height are in screen heights; height is where the middle of the picture hangs (0 = screen centre)
+        private Material Hang(string name, Texture2D tex, float depth, float scale, float height, float move, Color tint, int queue, bool mirror) {
+            if (tex == null)
+                return null;
+            tex.wrapModeU = mirror ? TextureWrapMode.Mirror : TextureWrapMode.Repeat;
+            tex.wrapModeV = TextureWrapMode.Clamp;
+            float h = FrustumHeight(depth);
+            float one = scale * h * tex.width / tex.height;                 // width of one copy of the picture
+            int copies = Mathf.Max(1, Mathf.CeilToInt(h * 3.4f / one));     // wide enough for any screen and the shift
+            Material m = Picture(tex, tint, queue);
+            m.mainTextureScale = new Vector2(copies, 1f);
+            m.mainTextureOffset = new Vector2(0.5f - copies * 0.5f, 0f);      // the middle of the picture in the middle
+            Transform q = ArcherStaff.Quad(name, _cam.transform, m, 1f);
+            q.localScale = new Vector3(one * copies, scale * h, 1f);
+            var layer = new Layer { T = q, Base = new Vector3(0f, height * h, depth), Move = move, Height = h };
+            q.localPosition = layer.Base;
+            _layers.Add(layer);
+            return m;
+        }
+
+        private void Fog(string name, Texture2D tex, float depth, float scale, float height, float move, float alpha, float speed, int queue, float offset) {
+            Color c = _fog;
+            c.a = alpha * _fogAmount * 2f;
+            Material m = Hang(name, tex, depth, scale, height, move, c, queue, false);
+            if (m == null) return;
+            m.SetVector("_Scroll", new Vector4(speed, 0f, 0f, 0f));
+            m.SetVector("_Fade", new Vector4(0.0f, 0.3f, 0.7f, 1f));
+            m.mainTextureOffset += new Vector2(offset, 0f);
+        }
+
+        private void Trees(string name, string texture, float depth, float scale, float bottom, float move, Color color, float sink, int queue, float offset) {
+            // the trunks end at about 0.12 of the picture: that line goes to `bottom` (0 = bottom of the screen, 1 = top)
+            float height = bottom - 0.5f + scale * 0.5f - scale * 0.12f;
+            Material m = Hang(name, Tex(texture), depth, scale, height, move, new Color(0.5f, 0.5f, 0.5f, 1f), queue, true);
+            if (m == null) return;
+            color.a = sink;
+            m.SetColor("_FogColor", color);
+            m.SetVector("_Fade", new Vector4(0.10f, 0.26f, 1f, 1f));       // the feet of the trees melt into the mist
+            m.mainTextureOffset += new Vector2(offset, 0f);
+        }
+
+        private void BuildForest() {
+            Texture2D fog = Tex("T_Menu_Fog");
+            Texture2D back = Tex("T_Menu_Back");
+            Hang("Forest_Back", back, 60f, 1.12f, 0.02f, 0.10f, new Color(_backLight, _backLight * 1.06f, _backLight * 1.12f, 1f), 1000, true);
+            if (fog != null) Fog("Fog_Far", fog, 56f, 1.2f, 0.05f, 0.16f, 0.55f, 0.004f, 1001, 0f);
+            Trees("Trees_Far", "T_Menu_Trees_C", 50f, 0.50f, 0.56f, 0.25f, Color.Lerp(_dark, _fog, 0.75f), 0.80f, 1002, 0.13f);
+            if (fog != null) Fog("Fog_Mid", fog, 44f, 1.0f, 0.12f, 0.36f, 0.5f, -0.006f, 1003, 0.37f);
+            Trees("Trees_Mid", "T_Menu_Trees_B", 38f, 0.82f, 0.54f, 0.52f, Color.Lerp(_dark, _fog, 0.42f), 0.74f, 1004, 0.41f);
+            if (fog != null) Fog("Fog_Near", fog, 32f, 0.9f, 0.10f, 0.7f, 0.45f, 0.009f, 1005, 0.71f);
+            Trees("Trees_Near", "T_Menu_Trees_A", 26f, 1.35f, 0.51f, 1f, Color.Lerp(_dark, _fog, 0.10f), 0.88f, 1006, 0.07f);
+            // mist lying where the grass ends: drawn over the far edge of the ground, under everything that stands on it
+            if (fog != null) Fog("Fog_Ground", fog, 22f, 0.5f, 0.10f, 1f, 0.75f, -0.012f, 1945, 0.2f);
+        }
+
+        // ------------------------------------------------------------------ the clearing: one painting over real shapes
+        private void BuildClearing() {
+            Material plate = Mat("RiguliteArcher/Menu Plate", 0);
+            Texture2D painting = Tex("T_Menu_Plate");
+            if (painting != null) {
+                painting.wrapMode = TextureWrapMode.Clamp;
+                plate.SetTexture("_Plate", painting);
+                plate.SetFloat("_PlateAspect", (float)painting.width / painting.height);
+            }
+            plate.SetColor("_Dark", Color.Lerp(_dark, _fog, 0.45f));
+
+            var mesh = new Mesh { name = "MenuGround" };
+            mesh.vertices = new[] { new Vector3(-12f, 0f, -5f), new Vector3(-12f, 0f, 14f), new Vector3(12f, 0f, 14f), new Vector3(12f, 0f, -5f) };
+            mesh.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
+            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            mesh.RecalculateBounds();
+            var ground = new GameObject("Ground");
+            ground.transform.SetParent(_root, false);
+            ground.AddComponent<MeshFilter>().sharedMesh = mesh;
+            ground.AddComponent<MeshRenderer>().sharedMaterial = plate;
+
+            // log, stump and fire pit: the shapes the painting was rendered from. They are drawn after the ground
+            // (and after the shadows on it), with the same painting.
+            var source = Resources.Load<GameObject>(Art + "SM_RiguliteMenu_Props");
+            if (source == null) {
+                Debug.LogWarning("[ArcherMenu] Resources/" + Art + "SM_RiguliteMenu_Props is missing: nothing will hide the legs");
+                return;
+            }
+            var solid = new Material(plate) { name = "ArcherMenuProps", renderQueue = 1960 };
+            _mats.Add(solid);
+            GameObject props = Instantiate(source, _root);
+            props.name = "Props";
+            foreach (Renderer r in props.GetComponentsInChildren<Renderer>(true)) {
+                var all = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < all.Length; i++) all[i] = solid;
+                r.sharedMaterials = all;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+        }
+
+        // ------------------------------------------------------------------ the archers
+        private void BuildArchers() {
+            if (_archerModel == null) {
+                Debug.LogWarning("[ArcherMenu] the archer model is not set: run Tools/Rigulite Archer/Rebuild Menu Scene");
+                return;
+            }
+            Material first = Mat("RiguliteArcher/Menu Character", 0);
+            first.SetTexture("_BaseMap", _atlas);
+            first.SetColor("_FireColor", _fireColor * 1.5f);
+            var purple = Resources.Load<Texture2D>("ArcherPalette/T_RiguliteArcher_Atlas_P2");
+            var secondMat = new Material(first) { name = "ArcherMenuSecond" };
+            _mats.Add(secondMat);
+            if (purple != null) secondMat.SetTexture("_BaseMap", purple);
+
+            Texture2D blob = Resources.Load<Texture2D>("ArcherVfx/T_ArcherGlow");
+            Material shadow = Picture(blob, new Color(0f, 0f, 0f, 0.62f), 1950, 4);
+            Seat(0, "Archer_OnLog", _seat1, _facing1, "Sit", 0f, first, shadow, out _);
+            Transform seat = Seat(1, "Archer_OnStump", _seat2, _facing2, "SitBack", 0.37f, secondMat, shadow, out _secondShadow);
+            _second = seat;
+            ShowSecond(_secondSeated);
+        }
+
+        private Transform Seat(int index, string name, Vector3 at, Vector3 facing, string state, float offset, Material mat, Material shadowMat, out Transform shadow) {
+            var seat = new GameObject(name).transform;
+            seat.SetParent(_root, false);
+            seat.position = at;
+            facing.y = 0f;
+            seat.rotation = Quaternion.LookRotation(facing.sqrMagnitude > 1e-4f ? facing.normalized : Vector3.forward, Vector3.up);
+            GameObject model = Instantiate(_archerModel, seat);
+            model.name = "Archer";
+            _archers[index] = model;
+            var grades = model.GetComponent<ArcherGrades>();
+            if (grades == null) grades = model.AddComponent<ArcherGrades>();
+            grades.SetGrade(_grade);
+            foreach (Transform t in model.GetComponentsInChildren<Transform>(true)) {
+                string n = t.name;
+                // nobody holds a weapon by the fire
+                if (n == "Archer_Bow" || n == "Archer_Crossbow" || n == "Archer_Staff" || n == "Arrow" || n.StartsWith("Bow_") || n.StartsWith("Crossbow_") || n.StartsWith("Staff_"))
+                    t.gameObject.SetActive(false);
+            }
+            foreach (Renderer r in model.GetComponentsInChildren<Renderer>(true)) {
+                var all = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < all.Length; i++) all[i] = mat;
+                r.sharedMaterials = all;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                if (r is SkinnedMeshRenderer skin) skin.updateWhenOffscreen = true;
+            }
+            var animator = model.GetComponent<Animator>();
+            if (animator == null) animator = model.AddComponent<Animator>();
+            animator.runtimeAnimatorController = _controller;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            if (Application.isPlaying && _controller != null) animator.Play(state, 0, offset);
+
+            // the shadow the fire throws behind the one sitting
+            Vector3 away = at - _fire;
+            away.y = 0f;
+            away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.forward;
+            shadow = ArcherStaff.Quad(name + "_Shadow", _root, shadowMat, 1f);
+            shadow.position = at + away * 0.30f + Vector3.up * 0.006f;
+            shadow.rotation = Quaternion.LookRotation(Vector3.down, away);
+            shadow.localScale = new Vector3(0.85f, 1.5f, 1f);
+            return seat;
+        }
+
+        public void ShowSecond(bool on) {
+            _secondSeated = on;
+            if (_second != null) _second.gameObject.SetActive(on);
+            if (_secondShadow != null) _secondShadow.gameObject.SetActive(on);
+        }
+
+        // ------------------------------------------------------------------ the fire
+        private static Gradient Ramp(Color a, Color b, Color c) {
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(a, 0f), new GradientColorKey(b, 0.45f), new GradientColorKey(c, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.12f), new GradientAlphaKey(0.7f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            return g;
+        }
+
+        private ParticleSystem Rising(string name, Transform parent, Material mat, float rate, Vector2 life, Vector2 speed, Vector2 width, Vector2 height,
+            float radius, float spread, Gradient colour) {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);       // the cone opens upward
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.loop = true;
+            main.prewarm = true;
+            main.playOnAwake = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(life.x, life.y);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed.x, speed.y);
+            main.startSize3D = true;
+            main.startSizeX = new ParticleSystem.MinMaxCurve(width.x, width.y);
+            main.startSizeY = new ParticleSystem.MinMaxCurve(height.x, height.y);
+            main.startSizeZ = 1f;
+            main.startRotation = new ParticleSystem.MinMaxCurve(-0.16f, 0.16f);
+            main.startColor = Color.white;
+            main.maxParticles = 160;
+            var emission = ps.emission;
+            emission.rateOverTime = rate;
+            var shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = spread;
+            shape.radius = radius;
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            col.color = colour;
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.55f), new Keyframe(0.22f, 1f), new Keyframe(1f, 0.18f)));
+            var r = go.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = mat;
+            r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            ps.Play();
+            return ps;
+        }
+
+        private void BuildFire() {
+            var fire = new GameObject("Fire").transform;
+            fire.SetParent(_root, false);
+            fire.position = _fire + Vector3.up * 0.05f;
+            Texture2D flame = Tex("T_Menu_Flame");
+            Texture2D dot = Resources.Load<Texture2D>("ArcherVfx/T_ArcherGlow");
+            Color hot = new(1f, 0.86f, 0.5f), mid = _fireColor, low = new(0.75f, 0.12f, 0.03f);
+
+            Rising("Flames", fire, Glow(flame, Color.white, 0.9f), 26f, new Vector2(0.55f, 0.9f), new Vector2(0.45f, 0.8f),
+                new Vector2(0.22f, 0.34f), new Vector2(0.44f, 0.64f), 0.085f, 5f, Ramp(mid, mid, low));
+            Rising("Flames_Core", fire, Glow(flame, Color.white, 1.0f), 14f, new Vector2(0.4f, 0.65f), new Vector2(0.35f, 0.6f),
+                new Vector2(0.13f, 0.20f), new Vector2(0.26f, 0.40f), 0.05f, 3f, Ramp(hot, hot, mid));
+            ParticleSystem sparks = Rising("Sparks", fire, Glow(dot, Color.white, 2.2f), 8f, new Vector2(1.2f, 2.4f), new Vector2(0.5f, 1.1f),
+                new Vector2(0.02f, 0.045f), new Vector2(0.02f, 0.045f), 0.07f, 16f, Ramp(hot, mid, low));
+            var noise = sparks.noise;
+            noise.enabled = true;
+            noise.strength = 0.3f;
+            noise.frequency = 0.7f;
+
+            _glowMat = Glow(dot, _fireColor, 0.3f);
+            _glow = ArcherStaff.Quad("Fire_Glow", fire, _glowMat, 2.6f);
+            _glow.localPosition = Vector3.up * 0.28f;
+            _glow.rotation = _cam.transform.rotation;
+        }
+
+        // ------------------------------------------------------------------ logo, buttons, settings
+        private Item Add(string texture, int group, float anchor, float x, float y, float w, System.Action click = null, int order = 0) {
+            Texture2D tex = Tex(texture);
+            if (tex != null) tex.wrapMode = TextureWrapMode.Clamp;
+            Material m = Picture(tex, Color.white, 4000 + group * 10 + order);
+            var item = new Item {
+                M = m, Anchor = anchor, X = x, Y = y, W = w, Group = group, Click = click,
+                Aspect = tex != null ? (float)tex.width / tex.height : 1f,
+                T = ArcherStaff.Quad("Ui_" + texture, _cam.transform, m, 1f),
+            };
+            _items.Add(item);
+            return item;
+        }
+
+        private void BuildUi() {
+            Item vignette = Add("T_Menu_Vignette", 0, 0.5f, 0f, 0.5f, 4f);
+            vignette.Aspect = 4f;                                       // stretched over any screen
+            vignette.M.renderQueue = 3990;
+            Add("T_Menu_Logo", 0, 0.5f, 0f, _logoY, _logoWidth);
+
+            float x = -_buttonsFromRight;
+            Add("T_Menu_Btn_Host", 1, 1f, x, _buttonsTop, _buttonWidth, StartGame);
+            Add("T_Menu_Btn_Find", 1, 1f, x, _buttonsTop - _buttonStep, _buttonWidth, () => _noteUntil = Time.unscaledTime + 2.5f);
+            Add("T_Menu_Btn_Settings", 1, 1f, x, _buttonsTop - _buttonStep * 2f, _buttonWidth, () => _settings = true);
+            Add("T_Menu_Btn_Quit", 1, 1f, x, _buttonsTop - _buttonStep * 3f, _buttonWidth, Quit);
+            Item note = Add("T_Menu_Note_Soon", 1, 1f, x, _buttonsTop - _buttonStep * 3.75f, _buttonWidth * 0.9f);
+            note.Shown = () => Time.unscaledTime < _noteUntil;
+
+            // the settings scroll: rows are where menu_art.py has written "SOUND" and "FULL SCREEN" on it
+            const float pw = 0.62f, py = 0.47f;
+            Item panel = Add("T_Menu_Panel", 2, 0.5f, 0f, py, pw);
+            float ph = pw / panel.Aspect, top = py + ph * 0.5f, left = -pw * 0.5f;
+            for (int i = 0; i < 5; i++) {
+                int level = i + 1;
+                Item pip = Add("T_Menu_Pip", 2, 0.5f, left + pw * (0.53f + i * 0.058f), top - ph * 0.43f, 0.036f, () => SetVolume(_volume == level ? level - 1 : level), 1);
+                pip.Shown = null;
+                _pips.Add(pip);
+            }
+            float boxX = left + pw * 0.70f, boxY = top - ph * 0.58f;
+            Add("T_Menu_Box", 2, 0.5f, boxX, boxY, 0.05f, ToggleFullScreen, 1);
+            Item tick = Add("T_Menu_Tick", 2, 0.5f, boxX + 0.004f, boxY + 0.004f, 0.05f, null, 2);
+            tick.Shown = () => _full;
+            Add("T_Menu_Btn_Back", 2, 0.5f, 0f, top - ph * 0.75f, 0.24f, () => _settings = false, 1);
+        }
+
+        private readonly List<Item> _pips = new();
+
+        private void SetVolume(int level) {
+            _volume = Mathf.Clamp(level, 0, 5);
+            AudioListener.volume = _volume / 5f;
+            PlayerPrefs.SetInt("ArcherMenu.Volume", _volume);
+        }
+
+        private void ToggleFullScreen() {
+            _full = !_full;
+            Screen.fullScreen = _full;
+        }
+
+        private void StartGame() {
+            if (!Application.CanStreamedLevelBeLoaded(_gameScene)) {
+                Debug.LogWarning("[ArcherMenu] scene " + _gameScene + " is not in Build Settings (Tools/Rigulite Archer/Rebuild Menu Scene adds it)");
+                return;
+            }
+            SceneManager.LoadScene(_gameScene);
+        }
+
+        private static void Quit() {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        // ------------------------------------------------------------------ every frame
+        private void Update() {
+            if (Input.GetKeyDown(_secondKey)) ShowSecond(!_secondSeated);
+            if (_settings && Input.GetKeyDown(KeyCode.Escape)) _settings = false;
+            Vector2 mouse = new(Input.mousePosition.x / Mathf.Max(1, Screen.width), Input.mousePosition.y / Mathf.Max(1, Screen.height));
+            Tick(Time.time, mouse, Time.unscaledDeltaTime);
+
+            Item over = null;
+            for (int i = _items.Count - 1; i >= 0 && over == null; i--) {
+                Item it = _items[i];
+                if (it.Click != null && Visible(it) && it.Pixels.Contains(Input.mousePosition)) over = it;
+            }
+            _over = over;
+            if (over != null && Input.GetMouseButtonDown(0)) {
+                ArcherAudio.PlayUi("ui_pick", 0.7f);
+                over.Click();
+            }
+        }
+
+        private bool Visible(Item it) =>
+            (it.Group == 0 || (it.Group == 1) != _settings) && (it.Shown == null || it.Shown());
+
+        /// One frame of the menu: the flicker, the parallax, the layout. mouse: 0..1 across the screen.
+        public void Tick(float time, Vector2 mouse, float dt) {
+            if (_cam == null)
+                return;
+            // the fire: one flicker for the light on the ground, on the archers and for the glow
+            float f = 1f + _flicker * (0.55f * Mathf.Sin(time * 11.3f) + 0.3f * Mathf.Sin(time * 23.7f + 1.3f)
+                + 0.6f * (Mathf.PerlinNoise(time * 3.1f, 0.37f) - 0.5f));
+            Shader.SetGlobalVector(FireId, new Vector4(_fire.x, _fire.y + 0.35f, _fire.z, f));
+            if (_glowMat != null) {
+                _glowMat.SetFloat(IntensityId, 0.3f * f * f);
+                _glow.localScale = Vector3.one * (2.6f * (0.94f + 0.06f * f));
+            }
+
+            // the forest shifts behind the clearing: against the mouse, and slowly by itself
+            Vector2 target = new(Mathf.Clamp01(mouse.x) * 2f - 1f, Mathf.Clamp01(mouse.y) * 2f - 1f);
+            _mouse = dt > 0f ? Vector2.Lerp(_mouse, target, 1f - Mathf.Exp(-dt * 4f)) : target;
+            float drift = Mathf.Sin(time * 0.11f);
+            foreach (Layer l in _layers) {
+                float dx = (-_mouse.x * _parallax + drift * _drift) * l.Move * l.Height;
+                float dy = -_mouse.y * _parallax * 0.35f * l.Move * l.Height;
+                l.T.localPosition = l.Base + new Vector3(dx, dy, 0f);
+            }
+
+            // pictures in front of the camera, sized from the screen height
+            float w = _cam.pixelWidth, h = _cam.pixelHeight;
+            const float depth = 0.6f;
+            float perPixel = FrustumHeight(depth) / h;
+            for (int i = 0; i < _pips.Count; i++) _pips[i].Alpha = i < _volume ? 1f : 0.22f;
+            foreach (Item it in _items) {
+                bool shown = Visible(it);
+                if (it.T.gameObject.activeSelf != shown) it.T.gameObject.SetActive(shown);
+                if (!shown) continue;
+                float pw = it.W * h, ph = pw / it.Aspect;
+                var centre = new Vector2(it.Anchor * w + it.X * h, it.Y * h);
+                it.Pixels = new Rect(centre.x - pw * 0.47f, centre.y - ph * 0.42f, pw * 0.94f, ph * 0.84f);
+                it.Hover = Mathf.MoveTowards(it.Hover, it == _over ? 1f : 0f, dt * 9f);
+                float grow = 1f + 0.06f * it.Hover;
+                it.T.localPosition = new Vector3((centre.x - w * 0.5f) * perPixel, (centre.y - h * 0.5f) * perPixel, depth);
+                it.T.localScale = new Vector3(pw * perPixel * grow, ph * perPixel * grow, 1f);
+                float light = 1f + 0.22f * it.Hover;
+                it.M.SetColor(ColorId, new Color(light, light, light, it.Alpha));
+            }
+        }
+
+        private void OnDestroy() {
+            foreach (Material m in _mats)
+                if (m != null) {
+                    if (Application.isPlaying) Destroy(m);
+                    else DestroyImmediate(m);
+                }
+        }
+    }
+}
