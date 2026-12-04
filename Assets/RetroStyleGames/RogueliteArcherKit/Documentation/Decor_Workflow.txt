@@ -1,0 +1,15 @@
+STATIC DECOR WORKFLOW — 2026-11-26
+
+Seven manual Low meshes,377 triangles: RockA84, RockB84, Shard13, Masonry20, Slab16, LeavesA60, LeavesB100. Stones have no added bevel strips or hidden ground caps. Leaves use single-sided curved alpha cards, six longitudinal stations and a central ridge; no duplicated back faces. Two-sided shading provides the visible reverse.
+
+One2048 atlas: BC RGBA with leaf cutout in alpha; OpenGL normal; separate editable Opacity export in source project. Blender foliage uses Opacity with0.5 cutoff. Unity foliage uses URP/Lit AlphaClip0.5,CullOff; stones stay opaque. Alpha mip coverage is preserved. Normal maps remain linear, imported normals and Mikk tangents retained. Do not use sourceBC alpha to fade opaque stones.
+
+Same Painter project: Textures/Alternative_Tile/Alternative_Tile.spp, M_Decor. Editable projected BC fill, leaf-opacity fill, baked normal mesh map. Production maps: Textures/Decor and Textures/Decor/Export. Production High/Low/reload FBXs: Baked_Textures/Decor. Main Blender contains editable original Highs and optimized independent Lows with packed actual Painter exports.
+
+Leaf Highs retain inflated lobes and a recessed central groove. Bake corresponding individual leaf components separately to avoid cross-projection; transfer opacity as well as albedo/normal. All seven optimized Low UVs share the newly packed atlas; replace mesh and all maps together. Original source High geometry and UVs are unchanged.
+
+Unity replacement preserves model/prefab GUIDs and the original authored pivots. Alpha cards extend beyond the visible leaf contour, so mesh bounds may extend slightly below/around that pivot; do not recenter the mesh. SourceManifest.expectedMin records the expected bounds. Five stones have MeshColliders; foliage intentionally has none. No lights or gameplay on decor prefabs.
+
+Existing scene/assembly placements preserved. Contact fade stays7.5cm for existing modules and capped at25%rendererheight for small decor, including alpha foliage. Inspect visible alpha contour rather than the transparent card rectangle when checking overlaps.
+
+Current working project:39unique meshes,3119triangles,4scenes,3assemblies. The previous published validation/package hash is historical and does not certify these changed assets. No new package or store-release validation is claimed. Evidence: Context/Decor_Optimization_20261126.

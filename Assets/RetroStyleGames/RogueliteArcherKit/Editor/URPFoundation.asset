@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13e430a588702bb44bf1bfec92eb992a, type: 3}
+  m_Name: URPFoundation
+  m_EditorClassIdentifier: 
+  packageRootFolder: {fileID: 102900000, guid: 34a7b7d1b08fe664bb3a8fd9fcfa6477, type: 3}
+  documentation: {fileID: 4900000, guid: e051d1f9b64bd5442b05aaaea249f1d9, type: 3}
+  assets:
+  - {fileID: 102900000, guid: 22a923eee9e0b3a44a6bfe3cc701a841, type: 3}
+  - {fileID: 102900000, guid: bede9cf0752815e499e26c599665328b, type: 3}
+  - {fileID: 102900000, guid: 1e271ef5cb1d3474ab9a018891e14dee, type: 3}
+  - {fileID: 102900000, guid: 2f6f6c1f150edb54880fae304713e645, type: 3}
+  - {fileID: 102900000, guid: 9a976fe18605be4469a2554ef2ce3a40, type: 3}
+  - {fileID: 102900000, guid: 445207116ec020144ac2916dd9149431, type: 3}
+  - {fileID: 102900000, guid: 06e071a277b68c646965c58d52695442, type: 3}
+  - {fileID: 102900000, guid: 6c24ee661b5ed164287ddf105eb4577d, type: 3}
+  - {fileID: 102900000, guid: 663caf957e58f434d9936dbf585d596b, type: 3}
+  - {fileID: 102900000, guid: fe3ae29e8ce642749b97bcd3184702b5, type: 3}
+  - {fileID: 102900000, guid: 72da4f15a764d7f47a2b170483cd430c, type: 3}
+  - {fileID: 102900000, guid: c69896d902a0faf408a66d21b22ea3b0, type: 3}
+  - {fileID: 102900000, guid: f18a29b676ca3484e9a9d2dadcd04132, type: 3}
+  - {fileID: 102900000, guid: 1f6d0345e977e844886b6bb774d8c8ad, type: 3}
+  openOutputFolderAfterExport: 0

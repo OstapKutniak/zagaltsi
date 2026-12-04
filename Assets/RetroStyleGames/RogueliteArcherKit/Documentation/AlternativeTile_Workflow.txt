@@ -1,0 +1,38 @@
+ALTERNATIVE TILE BALANCE — 2026-11-24
+
+AlternativeTile A/B/C/D are color-coverage variants of BaseTile A/B/C/D.
+UVs and meshes are identical. Existing scene layouts, floor variant proportions,
+prefab GUIDs, materials and light settings were preserved.
+
+The first alternative sculpt had bright grey rims, raised torn moss outlines and
+fine triangular surface noise that did not fit the approved floor family.
+The accepted revision retains BaseTile sculpt and baked lighting with four new
+moss/sand distributions. Whole leaf motifs and cracks are preserved.
+
+AUTHORING / REBAKING
+Painter project: Textures/Alternative_Tile/Alternative_Tile.spp (source project).
+Texture set: M_Alternative_Tile.
+Color layer: Balanced coverage — Base sculpt, moss and sand.
+Previous Sand — matched to Base Tile layer is hidden, not deleted.
+Normal, AO, Curvature, WorldSpaceNormal and Thickness mesh maps reference the
+matching M_Base_Tile resources. Position and ID remain from the unchanged Low.
+No new height/displacement is associated with the pigment coverage mask.
+
+Use Base_Tile_1..4_High as the structural bake source for these variants, with
+the matching Low tangent frames. Original Alternative High/Generation objects
+remain in Blender for historical editing, but are NOT the source of the accepted
+balanced surface. Rebaking from them will restore the rejected torn relief.
+After any future Base sculpt/UV change, update Base and Alternative structural
+maps together and verify leaf/crack alignment and seams before export.
+
+Unity source exports: AlternativeTile_BC_Balanced.png and
+AlternativeTile_N_Balanced.png beside the Painter project. Normal is OpenGL;
+Unity imports NormalMap, linear, no green-channel flip. Replace in place and
+preserve .meta files. Current package contains BC and Normal only; the other
+structural maps are stored in Painter for subsequent authoring.
+
+Independent review passed neutral rows, normal-only rows, a 50/50 checker and
+three Unity arena renders. Painter repeat export Base/Alternative normals were
+pixel-identical; source Base albedo was unchanged. Full evidence and recipe are
+in Context/Unity_URP/TileBalance* in the working project.
+This remains a draft URP environment foundation, not a full store release.

@@ -1,0 +1,847 @@
+{
+  "objects": [
+    {
+      "source": "Base_Tile_1_Low",
+      "key": "BaseTile_A",
+      "group": "BaseTile",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_BaseTile_A.fbx",
+      "materialSlot": "M_Base_Tile",
+      "floor": true,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        1.0,
+        0.125
+      ],
+      "sourcePivot": [
+        0.0,
+        0.0,
+        0.125
+      ],
+      "sha256": "4e4bcbdd49bc3175bfd2171c3820dcdda56dc6e352086d26c740339e0f6550a7"
+    },
+    {
+      "source": "Base_Tile_2_Low",
+      "key": "BaseTile_B",
+      "group": "BaseTile",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_BaseTile_B.fbx",
+      "materialSlot": "M_Base_Tile",
+      "floor": true,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        1.0,
+        0.125
+      ],
+      "sourcePivot": [
+        1.5,
+        0.0,
+        0.125
+      ],
+      "sha256": "70dd4b4bb5f6fb325db34c9c57ccbb9c325cf1bad136cd04bdbe6dd152bf70d3"
+    },
+    {
+      "source": "Base_Tile_3_Low",
+      "key": "BaseTile_C",
+      "group": "BaseTile",
+      "variant": "C",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_BaseTile_C.fbx",
+      "materialSlot": "M_Base_Tile",
+      "floor": true,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        1.0,
+        0.125
+      ],
+      "sourcePivot": [
+        3.0,
+        0.0,
+        0.125
+      ],
+      "sha256": "0db0fac7e7c81fdc553e3ad89d0db333240f05414615621c24a797cc8624434a"
+    },
+    {
+      "source": "Base_Tile_4_Low",
+      "key": "BaseTile_D",
+      "group": "BaseTile",
+      "variant": "D",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_BaseTile_D.fbx",
+      "materialSlot": "M_Base_Tile",
+      "floor": true,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        1.0,
+        0.125
+      ],
+      "sourcePivot": [
+        4.5,
+        0.0,
+        0.125
+      ],
+      "sha256": "8c3ee3f3a000898e33f770592e0608cb5fef46d7c86c6cbba09f4435d57cdc91"
+    },
+    {
+      "source": "Bridge_1_Low",
+      "key": "Bridge_A",
+      "group": "Bridge",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Bridge_A.fbx",
+      "materialSlot": "M_Bridge",
+      "floor": true,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        1.0,
+        0.125
+      ],
+      "sourcePivot": [
+        0.0,
+        -1.5,
+        0.125
+      ],
+      "sha256": "ebab0c3f8ea965957afe8fcc14ca097f54579492b0906a44415b679e942e4972"
+    },
+    {
+      "source": "Bridge_2_Low",
+      "key": "Bridge_B",
+      "group": "Bridge",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Bridge_B.fbx",
+      "materialSlot": "M_Bridge",
+      "floor": true,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        1.0,
+        0.125
+      ],
+      "sourcePivot": [
+        1.5,
+        -1.5,
+        0.125
+      ],
+      "sha256": "0c69beb13dbe76e2f26ae5dd4ba2ccae1712edd202836085a18e9273709de20d"
+    },
+    {
+      "source": "Bridge_3_Low",
+      "key": "Bridge_C",
+      "group": "Bridge",
+      "variant": "C",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Bridge_C.fbx",
+      "materialSlot": "M_Bridge",
+      "floor": true,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        1.0,
+        0.125
+      ],
+      "sourcePivot": [
+        3.0,
+        -1.5,
+        0.125
+      ],
+      "sha256": "a02d9dee107be307c9af2f88417b59983164025a341a0402a2265eb287285064"
+    },
+    {
+      "source": "Bridge_4_Low",
+      "key": "Bridge_D",
+      "group": "Bridge",
+      "variant": "D",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Bridge_D.fbx",
+      "materialSlot": "M_Bridge",
+      "floor": true,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        1.0,
+        0.125
+      ],
+      "sourcePivot": [
+        4.5,
+        -1.5,
+        0.125
+      ],
+      "sha256": "07b37ca5d0d62431298f73a4c1f80bb4feeed5a24879eea1babe06a5e22cb70a"
+    },
+    {
+      "source": "Column_1_Low",
+      "key": "Column_A",
+      "group": "Column",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Column_A.fbx",
+      "materialSlot": "M_Column",
+      "floor": false,
+      "sourceTriangles": 254,
+      "sourceVertices": 140,
+      "dimensions": [
+        0.5,
+        0.5,
+        0.8051519393920898
+      ],
+      "sourcePivot": [
+        0.0,
+        -3.0,
+        0.0
+      ],
+      "sha256": "71836c4d7d293829717dc1ff9fa6d164debf68dfdf227c99b8484095b9ae79d9"
+    },
+    {
+      "source": "Column_2_Low",
+      "key": "Column_B",
+      "group": "Column",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Column_B.fbx",
+      "materialSlot": "M_Column",
+      "floor": false,
+      "sourceTriangles": 408,
+      "sourceVertices": 217,
+      "dimensions": [
+        0.5,
+        0.5,
+        1.25
+      ],
+      "sourcePivot": [
+        1.0,
+        -3.0,
+        0.0
+      ],
+      "sha256": "d84f9d54e6d18d8d8ba449e426b4fc5ee34dfd7c25f0ea86927208373cc6f2d9"
+    },
+    {
+      "source": "Column_3_Low",
+      "key": "Column_C",
+      "group": "Column",
+      "variant": "C",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Column_C.fbx",
+      "materialSlot": "M_Column",
+      "floor": false,
+      "sourceTriangles": 316,
+      "sourceVertices": 160,
+      "dimensions": [
+        0.9424421787261963,
+        0.5,
+        0.5
+      ],
+      "sourcePivot": [
+        2.0157885551452637,
+        -3.0,
+        0.0
+      ],
+      "sha256": "cad68bbef453889622b951d8bd942f0ad0e25c22cca3cdf259ae8448c1934465"
+    },
+    {
+      "source": "Column_4_Low",
+      "key": "Column_D",
+      "group": "Column",
+      "variant": "D",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Column_D.fbx",
+      "materialSlot": "M_Column",
+      "floor": false,
+      "sourceTriangles": 106,
+      "sourceVertices": 72,
+      "dimensions": [
+        0.5,
+        0.5,
+        1.2500007152557373
+      ],
+      "sourcePivot": [
+        3.5,
+        -3.0,
+        0.0
+      ],
+      "sha256": "6b494e8546b8a1e8a8e2ea855be1f48b03043c1cf7074fa259823d4bc82d27f8"
+    },
+    {
+      "source": "Column_5_Low",
+      "key": "Column_E",
+      "group": "Column",
+      "variant": "E",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Column_E.fbx",
+      "materialSlot": "M_Column",
+      "floor": false,
+      "sourceTriangles": 70,
+      "sourceVertices": 46,
+      "dimensions": [
+        0.5,
+        0.5,
+        0.8367698788642883
+      ],
+      "sourcePivot": [
+        4.5,
+        -3.0,
+        0.0
+      ],
+      "sha256": "7bf8fc632be9d2c941f9a4a465db23d31d0825f602a022883f489e8c453ff893"
+    },
+    {
+      "source": "Corner_Wall_1_Low",
+      "key": "CornerWall_A",
+      "group": "CornerWall",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_CornerWall_A.fbx",
+      "materialSlot": "M_Corner_Wall",
+      "floor": false,
+      "sourceTriangles": 60,
+      "sourceVertices": 34,
+      "dimensions": [
+        1.5,
+        1.5,
+        0.7500008940696716
+      ],
+      "sourcePivot": [
+        0.0,
+        4.5,
+        0.0
+      ],
+      "sha256": "721ab41a0c2feefe525b15ab50ab5f31b347ccfdabff16c9744b6c2500ecf0c5"
+    },
+    {
+      "source": "Corner_Wall_2_Low",
+      "key": "CornerWall_B",
+      "group": "CornerWall",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_CornerWall_B.fbx",
+      "materialSlot": "M_Corner_Wall",
+      "floor": false,
+      "sourceTriangles": 60,
+      "sourceVertices": 34,
+      "dimensions": [
+        1.5,
+        1.5,
+        0.7500009536743164
+      ],
+      "sourcePivot": [
+        2.0,
+        4.5,
+        0.0
+      ],
+      "sha256": "efec2c4f387b4a5b497eff4f536045d6bdc332ed629e4226d153b59a639bc8ad"
+    },
+    {
+      "source": "Corner_Wall_3_Low",
+      "key": "CornerWall_C",
+      "group": "CornerWall",
+      "variant": "C",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_CornerWall_C.fbx",
+      "materialSlot": "M_Corner_Wall",
+      "floor": false,
+      "sourceTriangles": 60,
+      "sourceVertices": 34,
+      "dimensions": [
+        1.5,
+        1.5,
+        0.7500009536743164
+      ],
+      "sourcePivot": [
+        4.0,
+        4.5,
+        0.0
+      ],
+      "sha256": "445d6acf289603d306bbaa5817640d3d34676d59db6ce1e60a7582791af3c86f"
+    },
+    {
+      "source": "Corner_Wall_4_Low",
+      "key": "CornerWall_D",
+      "group": "CornerWall",
+      "variant": "D",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_CornerWall_D.fbx",
+      "materialSlot": "M_Corner_Wall",
+      "floor": false,
+      "sourceTriangles": 60,
+      "sourceVertices": 34,
+      "dimensions": [
+        1.5,
+        1.5,
+        0.7500009536743164
+      ],
+      "sourcePivot": [
+        6.0,
+        4.5,
+        0.0
+      ],
+      "sha256": "6b4f0dfddce803b24b285493088f57fd267dfd5699ab5689a3ab3f89a54f7532"
+    },
+    {
+      "source": "Long_Wall_1_Low",
+      "key": "LongWall_A",
+      "group": "LongWall",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_LongWall_A.fbx",
+      "materialSlot": "M_Long_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        2.0,
+        0.5,
+        0.5000001192092896
+      ],
+      "sourcePivot": [
+        0.0,
+        3.5,
+        0.0
+      ],
+      "sha256": "bc036fd2051e4aa2b91ea17c82e3ef1088946457f122ebfe2b8ae32dd61775b1"
+    },
+    {
+      "source": "Long_Wall_2_Low",
+      "key": "LongWall_B",
+      "group": "LongWall",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_LongWall_B.fbx",
+      "materialSlot": "M_Long_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        2.0,
+        0.5,
+        0.5000001192092896
+      ],
+      "sourcePivot": [
+        2.5,
+        3.5,
+        0.0
+      ],
+      "sha256": "719b51b469ce8011f37daf5885d20dc1653972da06c309bfefd0cf816c894aa3"
+    },
+    {
+      "source": "Long_Wall_3_Low",
+      "key": "LongWall_C",
+      "group": "LongWall",
+      "variant": "C",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_LongWall_C.fbx",
+      "materialSlot": "M_Long_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        2.0,
+        0.5,
+        0.5000001192092896
+      ],
+      "sourcePivot": [
+        5.0,
+        3.5,
+        0.0
+      ],
+      "sha256": "5592796af6768bff27e78e5b3150a8a51c32172818f7941c4f015ebc6979a000"
+    },
+    {
+      "source": "Long_Wall_4_Low",
+      "key": "LongWall_D",
+      "group": "LongWall",
+      "variant": "D",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_LongWall_D.fbx",
+      "materialSlot": "M_Long_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        2.0,
+        0.5,
+        0.5000001192092896
+      ],
+      "sourcePivot": [
+        7.5,
+        3.5,
+        0.0
+      ],
+      "sha256": "301d19c87e3d7f16f3a83c1dd45dd83c1d0b9e4116553c6a4ecf2bc81bb1b3cc"
+    },
+    {
+      "source": "Short_Middle_Wall_1_Low",
+      "key": "ShortMiddleWall_A",
+      "group": "ShortMiddleWall",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_ShortMiddleWall_A.fbx",
+      "materialSlot": "M_Short_Middle_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        0.5,
+        0.5,
+        0.5000007748603821
+      ],
+      "sourcePivot": [
+        0.0,
+        1.5,
+        0.0
+      ],
+      "sha256": "12ff09769ab4459129ae075efb33d995e2d66f4a29d225fdf860b97accb76c95"
+    },
+    {
+      "source": "Short_Middle_Wall_2_Low",
+      "key": "ShortMiddleWall_B",
+      "group": "ShortMiddleWall",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_ShortMiddleWall_B.fbx",
+      "materialSlot": "M_Short_Middle_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        0.5000000596046448,
+        0.5,
+        0.5000007748603821
+      ],
+      "sourcePivot": [
+        0.9999999403953552,
+        1.5,
+        0.0
+      ],
+      "sha256": "eeb45b830e1a616affecee497220dc6a29ff6a7b35b238d4d530f8a1d510b688"
+    },
+    {
+      "source": "Short_Middle_Wall_3_Low",
+      "key": "ShortMiddleWall_C",
+      "group": "ShortMiddleWall",
+      "variant": "C",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_ShortMiddleWall_C.fbx",
+      "materialSlot": "M_Short_Middle_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        0.5,
+        0.5,
+        0.5000007748603821
+      ],
+      "sourcePivot": [
+        2.0,
+        1.5,
+        0.0
+      ],
+      "sha256": "0f5563a7c4dbf7b4c6959cf563ad69f7b58a285ff8ba40f26be69ca076c2725b"
+    },
+    {
+      "source": "Short_Middle_Wall_4_Low",
+      "key": "ShortMiddleWall_D",
+      "group": "ShortMiddleWall",
+      "variant": "D",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_ShortMiddleWall_D.fbx",
+      "materialSlot": "M_Short_Middle_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        0.5,
+        0.5,
+        0.5000007748603821
+      ],
+      "sourcePivot": [
+        3.0,
+        1.5,
+        0.0
+      ],
+      "sha256": "9d91050f60c6adaa5a5bd35e3c40696b7ef4a9c14d87af3c111d57e423e807a1"
+    },
+    {
+      "source": "Short_Middle_Wall_5_Low",
+      "key": "ShortMiddleWall_E",
+      "group": "ShortMiddleWall",
+      "variant": "E",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_ShortMiddleWall_E.fbx",
+      "materialSlot": "M_Short_Middle_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        0.5,
+        0.5000007748603821
+      ],
+      "sourcePivot": [
+        0.0,
+        2.5,
+        0.0
+      ],
+      "sha256": "6f5d442839ee9c6117492ec845fb743244dac53d8bf7c1f5071a750e3d691060"
+    },
+    {
+      "source": "Short_Middle_Wall_6_Low",
+      "key": "ShortMiddleWall_F",
+      "group": "ShortMiddleWall",
+      "variant": "F",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_ShortMiddleWall_F.fbx",
+      "materialSlot": "M_Short_Middle_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        0.5,
+        0.5000007748603821
+      ],
+      "sourcePivot": [
+        1.5,
+        2.5,
+        0.0
+      ],
+      "sha256": "449a46497be4b9adfcdd02c6c190e8936b2fa88ece5a6d7bb4b88ea365f66a71"
+    },
+    {
+      "source": "Short_Middle_Wall_7_Low",
+      "key": "ShortMiddleWall_G",
+      "group": "ShortMiddleWall",
+      "variant": "G",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_ShortMiddleWall_G.fbx",
+      "materialSlot": "M_Short_Middle_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        0.5,
+        0.5000007748603821
+      ],
+      "sourcePivot": [
+        3.0,
+        2.5,
+        0.0
+      ],
+      "sha256": "7afa372ca2b14f0df14ee42129055f12d35e853220d5967c975798309fc7dd21"
+    },
+    {
+      "source": "Short_Middle_Wall_8_Low",
+      "key": "ShortMiddleWall_H",
+      "group": "ShortMiddleWall",
+      "variant": "H",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_ShortMiddleWall_H.fbx",
+      "materialSlot": "M_Short_Middle_Wall",
+      "floor": false,
+      "sourceTriangles": 42,
+      "sourceVertices": 24,
+      "dimensions": [
+        1.0,
+        0.5,
+        0.5000007748603821
+      ],
+      "sourcePivot": [
+        4.5,
+        2.5,
+        0.0
+      ],
+      "sha256": "c5cca92af076ec7bbbc0e4164572c26aa54641c91a553cc8d630cc9e6b57e7b2"
+    },
+    {
+      "source": "Passage_Arch_1_Low",
+      "key": "Gateway_Arch_A",
+      "group": "Gateway",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Gateway_Arch_A.fbx",
+      "materialSlot": "M_Gateway",
+      "floor": false,
+      "sourceTriangles": 184,
+      "sourceVertices": 96,
+      "dimensions": [
+        2.0,
+        0.5,
+        2.0
+      ],
+      "sha256": "c01b72f81f8efdee00f305d09a008a56a9d71e6893ec915cc1b42dd9f7453d43"
+    },
+    {
+      "source": "Gate_Pillar_1_Low",
+      "key": "Gateway_Pillar_A",
+      "group": "Gateway",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Gateway_Pillar_A.fbx",
+      "materialSlot": "M_Gateway",
+      "floor": false,
+      "sourceTriangles": 186,
+      "sourceVertices": 96,
+      "dimensions": [
+        0.5,
+        0.5,
+        2.0
+      ],
+      "sha256": "21e9e65995850f85f741d57d4d63d88f5dfcfc62c1bb45d0e9e3881311927121"
+    },
+    {
+      "source": "Gate_Pillar_2_Low",
+      "key": "Gateway_Pillar_B",
+      "group": "Gateway",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Gateway_Pillar_B.fbx",
+      "materialSlot": "M_Gateway",
+      "floor": false,
+      "sourceTriangles": 138,
+      "sourceVertices": 72,
+      "dimensions": [
+        0.5,
+        0.5,
+        2.0
+      ],
+      "sha256": "80367030de637cc2bf708a594708eb9a00a835a0fbb8cf3cb4b276d1b3901b73"
+    },
+    {
+      "source": "Decor_Rock_A_Low",
+      "key": "Decor_Rock_A",
+      "group": "Decor",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Decor_Rock_A.fbx",
+      "materialSlot": "M_Decor",
+      "floor": false,
+      "sourceTriangles": 84,
+      "sourceVertices": 49,
+      "dimensions": [
+        0.24677610397338867,
+        0.2405766397714615,
+        0.1518251895904541
+      ],
+      "sha256": "27052fcdf92a53b6bf1080e03e906c9d3bfaf69796ec9f151c896071b25d164f",
+      "expectedMin": [
+        -0.0025544464588165283,
+        -0.0008122175931930542,
+        0.0
+      ]
+    },
+    {
+      "source": "Decor_Rock_B_Low",
+      "key": "Decor_Rock_B",
+      "group": "Decor",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Decor_Rock_B.fbx",
+      "materialSlot": "M_Decor",
+      "floor": false,
+      "sourceTriangles": 84,
+      "sourceVertices": 49,
+      "dimensions": [
+        0.6246862411499023,
+        0.4702075719833374,
+        0.4210394620895386
+      ],
+      "sha256": "4d7c6c077f174885c6b4eae98c77625602d40ca27da2fa7f462d67cd5b74325a",
+      "expectedMin": [
+        -0.005408585071563721,
+        -0.00107651948928833,
+        0.0
+      ]
+    },
+    {
+      "source": "Decor_Shard_A_Low",
+      "key": "Decor_Shard_A",
+      "group": "Decor",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Decor_Shard_A.fbx",
+      "materialSlot": "M_Decor",
+      "floor": false,
+      "sourceTriangles": 13,
+      "sourceVertices": 10,
+      "dimensions": [
+        0.3499999940395355,
+        0.2499999925494194,
+        0.09619999676942825
+      ],
+      "sha256": "e392192640d8a4223cdb8437f3ae93a34d58d171c00e6f9502ac331f6f96219c",
+      "expectedMin": [
+        -0.004579126834869385,
+        -0.0030084550380706787,
+        0.0
+      ]
+    },
+    {
+      "source": "Decor_Masonry_A_Low",
+      "key": "Decor_Masonry_A",
+      "group": "Decor",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Decor_Masonry_A.fbx",
+      "materialSlot": "M_Decor",
+      "floor": false,
+      "sourceTriangles": 20,
+      "sourceVertices": 14,
+      "dimensions": [
+        0.4399999976158142,
+        0.3400000035762787,
+        0.27900001406669617
+      ],
+      "sha256": "5c12bfad0741eb91b053c0484970fb4b2772d7e9723261e421217d794b0147c8",
+      "expectedMin": [
+        -0.0009966641664505005,
+        -0.0007613599300384521,
+        0.0
+      ]
+    },
+    {
+      "source": "Decor_Slab_A_Low",
+      "key": "Decor_Slab_A",
+      "group": "Decor",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Decor_Slab_A.fbx",
+      "materialSlot": "M_Decor",
+      "floor": false,
+      "sourceTriangles": 16,
+      "sourceVertices": 12,
+      "dimensions": [
+        0.46000000834465027,
+        0.32999999821186066,
+        0.10999999940395355
+      ],
+      "sha256": "602e4f39993e59073ef276aba1833078bfdb169679115a21bdaa0ff54ce478ce",
+      "expectedMin": [
+        -0.004704579710960388,
+        -0.002483174204826355,
+        0.0
+      ]
+    },
+    {
+      "source": "Decor_Leaves_A_Low",
+      "key": "Decor_Leaves_A",
+      "group": "Decor",
+      "variant": "A",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Decor_Leaves_A.fbx",
+      "materialSlot": "M_Decor",
+      "floor": false,
+      "sourceTriangles": 60,
+      "sourceVertices": 54,
+      "dimensions": [
+        0.4480847865343094,
+        0.46890561282634735,
+        0.14411251991987228
+      ],
+      "sha256": "33bccf33dc8f3c0d177ac0545144a6eb98ab58f9703ae6c3247fdfdaf5197bdf",
+      "expectedMin": [
+        -0.05208691954612732,
+        -0.04772563278675079,
+        -0.005393453873693943
+      ]
+    },
+    {
+      "source": "Decor_Leaves_B_Low",
+      "key": "Decor_Leaves_B",
+      "group": "Decor",
+      "variant": "B",
+      "modelPath": "Assets/RetroStyleGames/RogueliteArcherKit/Base/Models/SM_RSG_Archer_Decor_Leaves_B.fbx",
+      "materialSlot": "M_Decor",
+      "floor": false,
+      "sourceTriangles": 100,
+      "sourceVertices": 90,
+      "dimensions": [
+        0.52806356549263,
+        0.558137983083725,
+        0.17010000441223383
+      ],
+      "sha256": "68a9bd078af4c5483d105de9e697929396a272a72c7ba716c49beb95f3fa004e",
+      "expectedMin": [
+        -0.02060656249523163,
+        -0.040984511375427246,
+        -0.006012203171849251
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/RetroStyleGames/RogueliteArcherKit/URP/Scenes/Archer_Overview_URP.unity
+    guid: 72da4f15a764d7f47a2b170483cd430c
+  - enabled: 1
+    path: Assets/RetroStyleGames/RogueliteArcherKit/URP/Scenes/Archer_Courtyard_URP.unity
+    guid: c69896d902a0faf408a66d21b22ea3b0
+  - enabled: 1
+    path: Assets/RetroStyleGames/RogueliteArcherKit/URP/Scenes/Archer_Passages_URP.unity
+    guid: f18a29b676ca3484e9a9d2dadcd04132
+  - enabled: 1
+    path: Assets/RetroStyleGames/RogueliteArcherKit/URP/Scenes/Archer_Crossing_URP.unity
+    guid: 1f6d0345e977e844886b6bb774d8c8ad
+  m_configObjects: {}
+  m_UseUCBPForAssetBundles: 0

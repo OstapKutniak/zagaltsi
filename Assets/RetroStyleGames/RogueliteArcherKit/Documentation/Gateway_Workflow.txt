@@ -1,0 +1,18 @@
+GATEWAY ATLAS — WORKING FOUNDATION
+Sources in main Blender: Module_Tiles/Gateways. Passage_Arch_1, Gate_Pillar_1, Gate_Pillar_2.
+Hand-built Low: 184 / 186 / 138 triangles, 508 total. No ground-facing bottom caps.
+Uniform 0.0175 m one-segment bevel. Arch outer dimensions 2 x 0.5 x 2 m (Blender XYZ). Pillars 0.5 x 0.5 x 2 m.
+One 2048 atlas, unique UVs, 47 islands, minimum 17 px gap, 422 px/m. Lower density than the smaller existing atlases; broad forms were reviewed at arena scale.
+High source geometry aligned upright and refit before baking. No live deform controller on these manually modeled Low meshes.
+Production bake sources: Baked_Textures/Gateway/Gateway_High.fbx and Gateway_ReloadMesh.fbx.
+Painter project: Textures/Alternative_Tile/Alternative_Tile.spp, M_Gateway. Original seven texture sets retained.
+Color and geometry tangent normal baked in Blender; editable BC/emission UV fill layers and normal mesh-map resource in Painter. OpenGL normal export; never flip its green channel in Unity.
+Emission texture lights only intended pillar panels. Intensity 0.6; no Light component and no baked GI emitter.
+Contact material uses the same BC/normal/emission and existing 0.075 m automatic contact fade.
+Two gate variants sit flush with the outer edge of the last floor row in Courtyard/Passages. Intersecting perimeter and upper-tier wall pieces were removed and remaining spans filled with 0.5m/1m modules. Interior layout is preserved. Door clearance is tested at multiple heights; wall bounds must not overlap the 3m gateway footprint.
+Keep FBX names, material slot M_Gateway, prefab GUIDs and texture paths when updating. Changes to unwrap require rebaking all related maps together.
+This is a reviewed working atlas, not final store-release approval. Minor source edge chips remain; no claim of completed final PBR/mobile profiling.
+
+Revision: pillar structural High feet/capitals/crown matched to Low; internal crown bottom removed and normals recalculated after geometry edits. Upper shaft transition straightened on both pillars. Generated color variation is limited to interior stone planes; bevel highlights follow actual High normals. Low topology/UVs and engine FBX files are unchanged.
+
+Final junction correction: a constant rounded-square High shaft profile replaces the narrow height transition; light recesses preserved. Scene directional shadow depth/normal bias 0.15/0.30 with explicit local override removes self-shadow striping. Shadow strength, softness, direction, colors and contact fade remain unchanged.
