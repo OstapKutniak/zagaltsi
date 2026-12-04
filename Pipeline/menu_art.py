@@ -79,13 +79,7 @@ def save(im, name):
     print("%-28s %s" % (name, im.size))
 
 
-# ------------------------------------------------------------------ the clearing and the forest
-plate = sorted(glob.glob(os.path.join(W, "plate", "*.png")))[int(os.environ.get("PLATE", "0"))]
-save(Image.open(plate).convert("RGB").resize((1920, 1080), Image.LANCZOS), "T_Menu_Plate.jpg")
-save(Image.open(find(235787807)).convert("RGB"), "T_Menu_Back.jpg")
-save(cut_white(find(1301686858)), "T_Menu_Trees_A.png")          # near: dense firs
-save(cut_white(find(1301686859)), "T_Menu_Trees_B.png")          # middle: round crowns
-save(cut_white(find(1301686857)), "T_Menu_Trees_C.png")          # far: a row of firs
+# (the landscape itself - sky, forest, clearing - is made by menu_pit.py and menu_paint.py)
 
 # drifting fog: cloudy noise that tiles sideways
 rng = np.random.default_rng(5)
@@ -157,7 +151,7 @@ card = Image.new("RGBA", (1700, 1000), (14, 22, 30, 255))
 x = y = 10
 rowh = 0
 for f in ("T_Menu_Logo.png", "T_Menu_Btn_Host.png", "T_Menu_Btn_Find.png", "T_Menu_Btn_Settings.png", "T_Menu_Btn_Quit.png", "T_Menu_Panel.png",
-          "T_Menu_Trees_A.png", "T_Menu_Fog.png", "T_Menu_Flame.png", "T_Menu_Pip.png", "T_Menu_Box.png", "T_Menu_Tick.png", "T_Menu_Note_Soon.png"):
+          "T_Menu_Fog.png", "T_Menu_Flame.png", "T_Menu_Pip.png", "T_Menu_Box.png", "T_Menu_Tick.png", "T_Menu_Note_Soon.png"):
     im = Image.open(os.path.join(OUT, f)).convert("RGBA")
     im.thumbnail((520, 420))
     if x + im.width > card.width:

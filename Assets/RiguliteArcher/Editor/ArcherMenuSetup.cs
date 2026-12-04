@@ -57,7 +57,7 @@ namespace Art.RiguliteArcher.Editor {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (AssetImporter.GetAtPath(path) is not TextureImporter imp) continue;
                 string name = Path.GetFileNameWithoutExtension(path);
-                bool wide = name.Contains("Trees") || name.Contains("Back") || name.Contains("Fog");
+                bool wide = name.Contains("Sky") || name.Contains("Forest") || name.Contains("Clearing") || name.Contains("Fog");
                 TextureWrapMode wrap = name.Contains("Fog") ? TextureWrapMode.Repeat : wide ? TextureWrapMode.Mirror : TextureWrapMode.Clamp;
                 bool alpha = !path.EndsWith(".jpg");
                 if (imp.textureShape == TextureImporterShape.Texture2D && imp.textureType == TextureImporterType.Default && !imp.mipmapEnabled

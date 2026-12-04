@@ -4,21 +4,20 @@ using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace Art.RiguliteArcher {
-    /// The main menu ("Project Wardens"): a clearing by a campfire at night, the archers sitting around it, a dark
-    /// foggy forest far behind, the logo and four buttons.
+    /// The main menu ("Project Wardens"): a clearing by a campfire at night, the archers sitting around it, a forest
+    /// and mountains behind, the logo and four buttons.
+    ///
+    /// The archers are the only 3D thing here and the fire is the only VFX. Everything else is ONE generated 2D
+    /// painting (Pipeline/menu_pit.py, menu_paint.py), cut into three layers that hang behind each other:
+    /// sky with mountains - forest - clearing (grass, log, stump, fire pit). The two far layers shift a little with
+    /// the mouse and drift by themselves (the parallax), mist floats between them; the clearing does not move.
+    /// The log and the stump the archers sit on are painted too. So that a cape or a leg that gets behind them is
+    /// cut off, an invisible shape stands where each of them is painted (RiguliteArcher/Menu Mask: it draws
+    /// nothing, only hides what is behind it). Tick "Show masks" to see and fit them.
     ///
     /// Everything is built here at start; the scene (Scenes/Archer_Menu, made by ArcherMenuSetup) holds only the
-    /// camera and this component. How it is put together, back to front:
-    ///   - the forest: flat pictures hung behind each other with fog sheets between them (RiguliteArcher/Menu Layer).
-    ///     They shift against each other with the mouse and drift slowly by themselves - the parallax;
-    ///   - the clearing: ONE painting of ground, log, stump and fire pit, made for exactly this camera, laid by
-    ///     screen position over real geometry (RiguliteArcher/Menu Plate). It looks like a flat picture, but the
-    ///     log and the stump have true depth, so a leg or a cape that gets behind them is hidden by them;
-    ///   - the archers: the game model, the sitting clips, lit by the fire (RiguliteArcher/Menu Character);
-    ///   - the fire: particles and a glow, flickering together with the light on everything else;
-    ///   - the logo, the buttons and the settings scroll: pictures in front of the camera, sized from the screen height.
-    /// Art lives in Resources/ArcherMenu (made by Pipeline/menu_art.py and menu_scene.py). The camera, the seats and
-    /// the fire are the numbers the painting was rendered with: change them together with the painting.
+    /// camera and this component. The camera, the masks, the seats and the fire are fitted to the painting:
+    /// another painting needs them fitted again (menu_paint.py draws the masks over it as a check).
     public class ArcherMenu : MonoBehaviour {
         private const string Art = "ArcherMenu/";
         private static readonly int FireId = Shader.PropertyToID("_ArcherMenuFire");
@@ -32,19 +31,33 @@ namespace Art.RiguliteArcher {
         [Tooltip("Scene the game starts in (must be in Build Settings)")]
         [SerializeField] private string _gameScene = "Archer_Pack_Playground";
 
-        [Header("Camera - the painted clearing was rendered for exactly this view")]
+        [Header("Camera - the masks and the seats are fitted to the painting as this camera sees it")]
         [SerializeField] private Vector3 _cameraPos = new(0f, 1.30f, -5f);
         [SerializeField] private Vector3 _cameraLookAt = new(0f, 0.62f, 0f);
         [SerializeField] private float _fieldOfView = 28f;
 
-        [Header("Who sits where")]
-        [SerializeField] private Vector3 _fire = new(-0.55f, 0f, 0.05f);
+        [Header("Who sits where (y of a seat lifts the archer)")]
+        [Tooltip("The middle of the painted fire pit, on the ground")]
+        [SerializeField] private Vector3 _fire = new(-0.49f, 0f, -0.30f);
         [Tooltip("On the log")]
-        [SerializeField] private Vector3 _seat1 = new(-1.45f, 0f, 0.40f);
-        [SerializeField] private Vector3 _facing1 = new(0.7071f, 0f, -0.7071f);
+        [SerializeField] private Vector3 _seat1 = new(-1.44f, 0.09f, 0.10f);
+        [SerializeField] private Vector3 _facing1 = new(0.845f, 0f, -0.535f);
         [Tooltip("On the stump")]
-        [SerializeField] private Vector3 _seat2 = new(0.3155f, 0f, 0.0859f);
-        [SerializeField] private Vector3 _facing2 = new(-0.95f, 0f, -0.31f);
+        [SerializeField] private Vector3 _seat2 = new(0.415f, 0f, 0.16f);
+        [SerializeField] private Vector3 _facing2 = new(-0.62f, 0f, -0.78f);
+        [Tooltip("Size of the archers against the painting")]
+        [SerializeField] private float _archerScale = 1.15f;
+
+        [Header("Masks - invisible shapes where the log and the stump are painted")]
+        [SerializeField] private Vector3 _logFrom = new(-1.74f, 0f, -0.36f);
+        [SerializeField] private Vector3 _logTo = new(-1.17f, 0f, 0.54f);
+        [SerializeField] private float _logRadius = 0.15f;
+        [SerializeField] private Vector3 _stumpAt = new(0.415f, 0f, 0.16f);
+        [SerializeField] private float _stumpRadius = 0.21f;
+        [SerializeField] private float _stumpHeight = 0.20f;
+        [Tooltip("Draw the masks in red, to fit them to the painting")]
+        [SerializeField] private bool _showMasks;
+
         [Tooltip("Outfit of the archers in the menu (0..3)")]
         [SerializeField, Range(0, 3)] private int _grade = 3;
         [Tooltip("Is the second player (purple) at the fire. For now a test switch; later the lobby decides")]
@@ -53,26 +66,27 @@ namespace Art.RiguliteArcher {
 
         [Header("Look")]
         [SerializeField] private Color _dark = new(0.012f, 0.022f, 0.035f);
+        [Tooltip("Colour of the mist between the layers")]
         [SerializeField] private Color _fog = new(0.038f, 0.072f, 0.098f);
-        [Tooltip("How bright the far forest picture is")]
-        [SerializeField, Range(0f, 1f)] private float _backLight = 0.18f;
-        [Tooltip("How thick the fog between the forest layers is")]
+        [Tooltip("How thick the mist is")]
         [SerializeField, Range(0f, 1f)] private float _fogAmount = 0.5f;
         [SerializeField, ColorUsage(false, true)] private Color _fireColor = new(1f, 0.5f, 0.14f);
+        [Tooltip("Size of the flames")]
+        [SerializeField] private float _fireSize = 1.15f;
         [Tooltip("How much the fire flickers")]
         [SerializeField, Range(0f, 0.5f)] private float _flicker = 0.14f;
 
         [Header("Parallax")]
-        [Tooltip("How far the nearest forest layer moves with the mouse (part of the screen height)")]
-        [SerializeField] private float _parallax = 0.022f;
+        [Tooltip("How far the sky moves with the mouse (part of the screen height); the forest moves less, the clearing stays")]
+        [SerializeField] private float _parallax = 0.016f;
         [Tooltip("The same, by itself, slowly")]
-        [SerializeField] private float _drift = 0.012f;
+        [SerializeField] private float _drift = 0.008f;
 
         [Header("Buttons (in screen heights)")]
         [Tooltip("Distance of the button column from the right edge")]
         [SerializeField] private float _buttonsFromRight = 0.30f;
         [SerializeField] private float _buttonWidth = 0.38f;
-        [SerializeField] private float _buttonsTop = 0.61f;
+        [SerializeField] private float _buttonsTop = 0.69f;
         [SerializeField] private float _buttonStep = 0.15f;
         [SerializeField] private float _logoWidth = 0.66f;
         [SerializeField] private float _logoY = 0.82f;
@@ -80,7 +94,7 @@ namespace Art.RiguliteArcher {
         private class Layer {
             public Transform T;
             public Vector3 Base;
-            public float Move;             // 0 far ... 1 nearest
+            public float Move;             // 1 the sky ... 0 does not move
             public float Height;           // frustum height where it hangs
         }
 
@@ -101,7 +115,7 @@ namespace Art.RiguliteArcher {
         private readonly GameObject[] _archers = new GameObject[2];
         private Camera _cam;
         private Transform _root, _second, _secondShadow, _glow;
-        private Material _glowMat;
+        private Material _glowMat, _groundMat;
         private Vector2 _mouse;
         private bool _built, _settings, _full;
         private int _volume = 5;
@@ -131,8 +145,8 @@ namespace Art.RiguliteArcher {
             _root.SetParent(transform, false);
             SetUpCamera();
             Shader.SetGlobalVector(FireId, new Vector4(_fire.x, _fire.y + 0.35f, _fire.z, 1f));
-            BuildForest();
-            BuildClearing();
+            BuildLandscape();
+            BuildMasks();
             BuildArchers();
             BuildFire();
             BuildUi();
@@ -196,8 +210,10 @@ namespace Art.RiguliteArcher {
             _cam.backgroundColor = _dark;
         }
 
-        // ------------------------------------------------------------------ the forest, far in the dark
-        /// scale and height are in screen heights; height is where the middle of the picture hangs (0 = screen centre)
+        // ------------------------------------------------------------------ the painting, in layers
+        /// scale and height are in screen heights; height is where the middle of the picture hangs (0 = screen centre).
+        /// A picture of scale 1 at height 0 covers the screen exactly as it was painted (on a wider screen it is
+        /// continued to the sides by its mirror image).
         private Material Hang(string name, Texture2D tex, float depth, float scale, float height, float move, Color tint, int queue, bool mirror) {
             if (tex == null)
                 return null;
@@ -206,6 +222,7 @@ namespace Art.RiguliteArcher {
             float h = FrustumHeight(depth);
             float one = scale * h * tex.width / tex.height;                 // width of one copy of the picture
             int copies = Mathf.Max(1, Mathf.CeilToInt(h * 3.4f / one));     // wide enough for any screen and the shift
+            if (mirror && copies % 2 == 0) copies++;                        // an odd number: the middle copy is not mirrored
             Material m = Picture(tex, tint, queue);
             m.mainTextureScale = new Vector2(copies, 1f);
             m.mainTextureOffset = new Vector2(0.5f - copies * 0.5f, 0f);      // the middle of the picture in the middle
@@ -227,69 +244,57 @@ namespace Art.RiguliteArcher {
             m.mainTextureOffset += new Vector2(offset, 0f);
         }
 
-        private void Trees(string name, string texture, float depth, float scale, float bottom, float move, Color color, float sink, int queue, float offset) {
-            // the trunks end at about 0.12 of the picture: that line goes to `bottom` (0 = bottom of the screen, 1 = top)
-            float height = bottom - 0.5f + scale * 0.5f - scale * 0.12f;
-            Material m = Hang(name, Tex(texture), depth, scale, height, move, new Color(0.5f, 0.5f, 0.5f, 1f), queue, true);
-            if (m == null) return;
-            color.a = sink;
-            m.SetColor("_FogColor", color);
-            m.SetVector("_Fade", new Vector4(0.10f, 0.26f, 1f, 1f));       // the feet of the trees melt into the mist
-            m.mainTextureOffset += new Vector2(offset, 0f);
-        }
-
-        private void BuildForest() {
+        private void BuildLandscape() {
             Texture2D fog = Tex("T_Menu_Fog");
-            Texture2D back = Tex("T_Menu_Back");
-            Hang("Forest_Back", back, 60f, 1.12f, 0.02f, 0.10f, new Color(_backLight, _backLight * 1.06f, _backLight * 1.12f, 1f), 1000, true);
-            if (fog != null) Fog("Fog_Far", fog, 56f, 1.2f, 0.05f, 0.16f, 0.55f, 0.004f, 1001, 0f);
-            Trees("Trees_Far", "T_Menu_Trees_C", 50f, 0.50f, 0.56f, 0.25f, Color.Lerp(_dark, _fog, 0.75f), 0.80f, 1002, 0.13f);
-            if (fog != null) Fog("Fog_Mid", fog, 44f, 1.0f, 0.12f, 0.36f, 0.5f, -0.006f, 1003, 0.37f);
-            Trees("Trees_Mid", "T_Menu_Trees_B", 38f, 0.82f, 0.54f, 0.52f, Color.Lerp(_dark, _fog, 0.42f), 0.74f, 1004, 0.41f);
-            if (fog != null) Fog("Fog_Near", fog, 32f, 0.9f, 0.10f, 0.7f, 0.45f, 0.009f, 1005, 0.71f);
-            Trees("Trees_Near", "T_Menu_Trees_A", 26f, 1.35f, 0.51f, 1f, Color.Lerp(_dark, _fog, 0.10f), 0.88f, 1006, 0.07f);
-            // mist lying where the grass ends: drawn over the far edge of the ground, under everything that stands on it
-            if (fog != null) Fog("Fog_Ground", fog, 22f, 0.5f, 0.10f, 1f, 0.75f, -0.012f, 1945, 0.2f);
+            // far to near. The far layers are a little bigger than the screen, so their shift never shows an edge
+            Hang("Sky", Tex("T_Menu_Sky"), 60f, 1.05f, 0.012f, 1f, Color.white, 1000, true);
+            if (fog != null) Fog("Mist_Mountains", fog, 50f, 0.50f, 0.07f, 0.75f, 0.5f, 0.004f, 1001, 0f);
+            Hang("Forest", Tex("T_Menu_Forest"), 40f, 1.025f, 0.004f, 0.45f, Color.white, 1002, true);
+            if (fog != null) Fog("Mist_Forest", fog, 30f, 0.30f, 0.0f, 0.2f, 0.4f, -0.007f, 1003, 0.37f);
+            Hang("Clearing", Tex("T_Menu_Clearing"), 20f, 1f, 0f, 0f, Color.white, 1004, true);
         }
 
-        // ------------------------------------------------------------------ the clearing: one painting over real shapes
-        private void BuildClearing() {
-            Material plate = Mat("RiguliteArcher/Menu Plate", 0);
-            Texture2D painting = Tex("T_Menu_Plate");
-            if (painting != null) {
-                painting.wrapMode = TextureWrapMode.Clamp;
-                plate.SetTexture("_Plate", painting);
-                plate.SetFloat("_PlateAspect", (float)painting.width / painting.height);
-            }
-            plate.SetColor("_Dark", Color.Lerp(_dark, _fog, 0.45f));
+        // ------------------------------------------------------------------ masks: what hides a leg behind the painted stump
+        private void BuildMasks() {
+            Material mask = Mat("RiguliteArcher/Menu Mask", 1940);
+            Material show = _showMasks ? Picture(Texture2D.whiteTexture, new Color(1f, 0.1f, 0.1f, 0.4f), 3980) : null;
+            Vector3 lift = Vector3.up * _logRadius;
+            Solid("Mask_Log", Flat(_logFrom) + lift, Flat(_logTo) + lift, _logRadius, mask, show);
+            Solid("Mask_Stump", Flat(_stumpAt), Flat(_stumpAt) + Vector3.up * _stumpHeight, _stumpRadius, mask, show);
+        }
 
-            var mesh = new Mesh { name = "MenuGround" };
-            mesh.vertices = new[] { new Vector3(-12f, 0f, -5f), new Vector3(-12f, 0f, 14f), new Vector3(12f, 0f, 14f), new Vector3(12f, 0f, -5f) };
-            mesh.normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up };
-            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+        private static Vector3 Flat(Vector3 v) => new(v.x, 0f, v.z);
+
+        /// a closed cylinder from a to b
+        private void Solid(string name, Vector3 a, Vector3 b, float radius, Material mat, Material show) {
+            const int n = 24;
+            Vector3 axis = (b - a).normalized;
+            Vector3 side = Vector3.Cross(axis, Mathf.Abs(axis.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+            Vector3 other = Vector3.Cross(axis, side);
+            var v = new Vector3[n * 2 + 2];
+            var tri = new List<int>(n * 12);
+            for (int i = 0; i < n; i++) {
+                float ang = i * Mathf.PI * 2f / n;
+                Vector3 off = (side * Mathf.Cos(ang) + other * Mathf.Sin(ang)) * radius;
+                v[i] = a + off;
+                v[n + i] = b + off;
+            }
+            v[n * 2] = a;
+            v[n * 2 + 1] = b;
+            for (int i = 0; i < n; i++) {
+                int j = (i + 1) % n;
+                tri.AddRange(new[] { i, n + i, n + j, i, n + j, j, n * 2, j, i, n * 2 + 1, n + i, n + j });
+            }
+            var mesh = new Mesh { name = name };
+            mesh.vertices = v;
+            mesh.triangles = tri.ToArray();
             mesh.RecalculateBounds();
-            var ground = new GameObject("Ground");
-            ground.transform.SetParent(_root, false);
-            ground.AddComponent<MeshFilter>().sharedMesh = mesh;
-            ground.AddComponent<MeshRenderer>().sharedMaterial = plate;
-
-            // log, stump and fire pit: the shapes the painting was rendered from. They are drawn after the ground
-            // (and after the shadows on it), with the same painting.
-            var source = Resources.Load<GameObject>(Art + "SM_RiguliteMenu_Props");
-            if (source == null) {
-                Debug.LogWarning("[ArcherMenu] Resources/" + Art + "SM_RiguliteMenu_Props is missing: nothing will hide the legs");
-                return;
-            }
-            var solid = new Material(plate) { name = "ArcherMenuProps", renderQueue = 1960 };
-            _mats.Add(solid);
-            GameObject props = Instantiate(source, _root);
-            props.name = "Props";
-            foreach (Renderer r in props.GetComponentsInChildren<Renderer>(true)) {
-                var all = new Material[r.sharedMaterials.Length];
-                for (int i = 0; i < all.Length; i++) all[i] = solid;
-                r.sharedMaterials = all;
-                r.shadowCastingMode = ShadowCastingMode.Off;
-            }
+            var go = new GameObject(name);
+            go.transform.SetParent(_root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterials = show != null ? new[] { mat, show } : new[] { mat };
+            r.shadowCastingMode = ShadowCastingMode.Off;
         }
 
         // ------------------------------------------------------------------ the archers
@@ -318,6 +323,7 @@ namespace Art.RiguliteArcher {
             var seat = new GameObject(name).transform;
             seat.SetParent(_root, false);
             seat.position = at;
+            seat.localScale = Vector3.one * _archerScale;
             facing.y = 0f;
             seat.rotation = Quaternion.LookRotation(facing.sqrMagnitude > 1e-4f ? facing.normalized : Vector3.forward, Vector3.up);
             GameObject model = Instantiate(_archerModel, seat);
@@ -348,13 +354,12 @@ namespace Art.RiguliteArcher {
             if (Application.isPlaying && _controller != null) animator.Play(state, 0, offset);
 
             // the shadow the fire throws behind the one sitting
-            Vector3 away = at - _fire;
-            away.y = 0f;
+            Vector3 away = Flat(at - _fire);
             away = away.sqrMagnitude > 1e-4f ? away.normalized : Vector3.forward;
             shadow = ArcherStaff.Quad(name + "_Shadow", _root, shadowMat, 1f);
-            shadow.position = at + away * 0.30f + Vector3.up * 0.006f;
+            shadow.position = Flat(at) + away * (0.30f * _archerScale) + Vector3.up * 0.006f;
             shadow.rotation = Quaternion.LookRotation(Vector3.down, away);
-            shadow.localScale = new Vector3(0.85f, 1.5f, 1f);
+            shadow.localScale = new Vector3(0.85f, 1.5f, 1f) * _archerScale;
             return seat;
         }
 
@@ -409,6 +414,7 @@ namespace Art.RiguliteArcher {
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = mat;
             r.renderMode = ParticleSystemRenderMode.Billboard;
+            r.pivot = new Vector3(0f, 0.22f, 0f);                               // a flame stands on the point it is born at
             r.shadowCastingMode = ShadowCastingMode.Off;
             r.receiveShadows = false;
             ps.Play();
@@ -418,26 +424,32 @@ namespace Art.RiguliteArcher {
         private void BuildFire() {
             var fire = new GameObject("Fire").transform;
             fire.SetParent(_root, false);
-            fire.position = _fire + Vector3.up * 0.05f;
+            fire.position = _fire + Vector3.up * 0.03f;
             Texture2D flame = Tex("T_Menu_Flame");
             Texture2D dot = Resources.Load<Texture2D>("ArcherVfx/T_ArcherGlow");
             Color hot = new(1f, 0.86f, 0.5f), mid = _fireColor, low = new(0.75f, 0.12f, 0.03f);
+            float k = _fireSize;
 
-            Rising("Flames", fire, Glow(flame, Color.white, 0.9f), 26f, new Vector2(0.55f, 0.9f), new Vector2(0.45f, 0.8f),
-                new Vector2(0.22f, 0.34f), new Vector2(0.44f, 0.64f), 0.085f, 5f, Ramp(mid, mid, low));
-            Rising("Flames_Core", fire, Glow(flame, Color.white, 1.0f), 14f, new Vector2(0.4f, 0.65f), new Vector2(0.35f, 0.6f),
-                new Vector2(0.13f, 0.20f), new Vector2(0.26f, 0.40f), 0.05f, 3f, Ramp(hot, hot, mid));
-            ParticleSystem sparks = Rising("Sparks", fire, Glow(dot, Color.white, 2.2f), 8f, new Vector2(1.2f, 2.4f), new Vector2(0.5f, 1.1f),
-                new Vector2(0.02f, 0.045f), new Vector2(0.02f, 0.045f), 0.07f, 16f, Ramp(hot, mid, low));
+            Rising("Flames", fire, Glow(flame, Color.white, 0.55f), 20f, new Vector2(0.55f, 0.9f), new Vector2(0.45f, 0.8f) * k,
+                new Vector2(0.22f, 0.34f) * k, new Vector2(0.44f, 0.64f) * k, 0.085f * k, 5f, Ramp(mid, mid, low));
+            Rising("Flames_Core", fire, Glow(flame, Color.white, 0.7f), 12f, new Vector2(0.4f, 0.65f), new Vector2(0.35f, 0.6f) * k,
+                new Vector2(0.13f, 0.20f) * k, new Vector2(0.26f, 0.40f) * k, 0.05f * k, 3f, Ramp(hot, hot, mid));
+            ParticleSystem sparks = Rising("Sparks", fire, Glow(dot, Color.white, 2.2f), 8f, new Vector2(1.2f, 2.4f), new Vector2(0.5f, 1.1f) * k,
+                new Vector2(0.02f, 0.045f) * k, new Vector2(0.02f, 0.045f) * k, 0.07f * k, 16f, Ramp(hot, mid, low));
             var noise = sparks.noise;
             noise.enabled = true;
             noise.strength = 0.3f;
             noise.frequency = 0.7f;
 
-            _glowMat = Glow(dot, _fireColor, 0.3f);
-            _glow = ArcherStaff.Quad("Fire_Glow", fire, _glowMat, 2.6f);
-            _glow.localPosition = Vector3.up * 0.28f;
+            _glowMat = Glow(dot, _fireColor, 0.16f);
+            _glow = ArcherStaff.Quad("Fire_Glow", fire, _glowMat, 2.0f);
+            _glow.localPosition = Vector3.up * (0.2f * k);
             _glow.rotation = _cam.transform.rotation;
+            // the light of the fire on the grass around the pit: it flickers, the painting does not
+            _groundMat = Glow(dot, _fireColor, 0.14f);
+            Transform ground = ArcherStaff.Quad("Fire_OnGrass", fire, _groundMat, 3.4f);
+            ground.position = Flat(_fire) + Vector3.up * 0.012f;
+            ground.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
         }
 
         // ------------------------------------------------------------------ logo, buttons, settings
@@ -540,16 +552,17 @@ namespace Art.RiguliteArcher {
         public void Tick(float time, Vector2 mouse, float dt) {
             if (_cam == null)
                 return;
-            // the fire: one flicker for the light on the ground, on the archers and for the glow
+            // the fire: one flicker for the light on the grass, on the archers and for the glow
             float f = 1f + _flicker * (0.55f * Mathf.Sin(time * 11.3f) + 0.3f * Mathf.Sin(time * 23.7f + 1.3f)
                 + 0.6f * (Mathf.PerlinNoise(time * 3.1f, 0.37f) - 0.5f));
             Shader.SetGlobalVector(FireId, new Vector4(_fire.x, _fire.y + 0.35f, _fire.z, f));
             if (_glowMat != null) {
-                _glowMat.SetFloat(IntensityId, 0.3f * f * f);
-                _glow.localScale = Vector3.one * (2.6f * (0.94f + 0.06f * f));
+                _glowMat.SetFloat(IntensityId, 0.16f * f * f);
+                _glow.localScale = Vector3.one * (2.0f * (0.94f + 0.06f * f));
             }
+            if (_groundMat != null) _groundMat.SetFloat(IntensityId, 0.14f * f * f);
 
-            // the forest shifts behind the clearing: against the mouse, and slowly by itself
+            // the sky and the forest shift behind the clearing: against the mouse, and slowly by itself
             Vector2 target = new(Mathf.Clamp01(mouse.x) * 2f - 1f, Mathf.Clamp01(mouse.y) * 2f - 1f);
             _mouse = dt > 0f ? Vector2.Lerp(_mouse, target, 1f - Mathf.Exp(-dt * 4f)) : target;
             float drift = Mathf.Sin(time * 0.11f);
