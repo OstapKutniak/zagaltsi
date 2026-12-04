@@ -133,10 +133,13 @@ namespace Art.RiguliteArcher.Editor {
                 material.shader = shader;
                 dirty = true;
             }
-            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath);
-            if (texture != null && material.HasProperty("_BaseMap") && material.GetTexture("_BaseMap") != texture) {
+            var texture = AssetDatabase.LoadAssetAtPath<Texture>(TexturePath);
+            if (texture == null) {
+                Debug.LogWarning("[Archer] bat: no texture at " + TexturePath + " - the bat stays white");
+            } else if (material.GetTexture("_BaseMap") != texture) {
                 material.SetTexture("_BaseMap", texture);
                 dirty = true;
+                Debug.Log("[Archer] bat material: texture set");
             }
             if (dirty) {
                 EditorUtility.SetDirty(material);
