@@ -4,8 +4,8 @@ using PackEnemy = RSG.Archer.Characters.ArcherEnemy;
 using PackVisual = RSG.Archer.Characters.ArcherCharacterVisual;
 
 namespace Art.RiguliteArcher {
-    /// What the staff's skills leave on an enemy from grade 2 on.
-    ///   Ice (grade 2): the enemy is slowed for a while - it turns pale blue and frost drifts off it.
+    /// What the staff's skills leave on an enemy.
+    ///   Ice (grades 1 and 2): the enemy is slowed for a while - it turns pale blue and frost drifts off it.
     ///   Fire (grade 3): slowed the same way, and it burns - it goes dark as if charred, embers rise from it and
     ///   every second of the burn takes health (a flinch, but no stun and no knockback).
     /// The component is added to the enemy on the first hit and lives with it. The numbers come from ArcherStaffSkills.

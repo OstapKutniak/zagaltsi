@@ -39,8 +39,8 @@ namespace Art.RiguliteArcher {
         [SerializeField] private int[] _blastDamageByGrade = { 2, 2, 3, 4 };
         [SerializeField] private float _blastCooldown = 5f;
 
-        [Header("What the skills leave on an enemy (ArcherEnemyStatus): ice from grade 2, fire at grade 3")]
-        [Tooltip("Seconds an enemy stays slowed after a skill hit (grades 2 and 3)")]
+        [Header("What the skills leave on an enemy (ArcherEnemyStatus): ice from the first staff (grade 1), fire at grade 3")]
+        [Tooltip("Seconds an enemy stays slowed after a skill hit (every grade)")]
         [SerializeField] private float _chillTime = 2.5f;
         [Tooltip("How much slower it moves: 0.4 = 40% slower")]
         [SerializeField, Range(0f, 0.9f)] private float _chillSlow = 0.4f;
@@ -193,7 +193,7 @@ namespace Art.RiguliteArcher {
             bool fire = FireGrade;
             return new Palette {
                 Fire = fire, Main = Main, Hot = fire ? _fireHot : Color.white,
-                Effect = fire ? 2 : Grade == 2 ? 1 : 0,
+                Effect = fire ? 2 : 1,
                 ChillTime = _chillTime, ChillSlow = _chillSlow,
                 BurnTime = _burnTime, BurnDamage = _burnDamage, BurnInterval = _burnInterval,
                 Additive = _additive, Glow = _glowTex, Trail = _trailTex != null ? _trailTex : _glowTex,
