@@ -26,7 +26,8 @@ namespace Art.RiguliteArcher {
         [SerializeField] private float _waveSpeed = 15f;
         [Tooltip("Width of the lane at the archer and at the far end, metres")]
         [SerializeField] private Vector2 _waveWidth = new(1.3f, 2.6f);
-        [SerializeField] private int _waveDamage = 2;
+        [Tooltip("Damage at outfit grades 0, 1, 2, 3 (the staff is in hand from grade 1)")]
+        [SerializeField] private int[] _waveDamageByGrade = { 1, 1, 2, 3 };
         [SerializeField] private float _waveCooldown = 2.5f;
 
         [Header("Rune blast (X)")]
@@ -34,11 +35,24 @@ namespace Art.RiguliteArcher {
         [SerializeField] private float _blastRadius = 2.1f;
         [Tooltip("From the staff hitting the ground to the explosion, seconds")]
         [SerializeField] private float _blastFuse = 0.35f;
-        [SerializeField] private int _blastDamage = 3;
+        [Tooltip("Damage at outfit grades 0, 1, 2, 3")]
+        [SerializeField] private int[] _blastDamageByGrade = { 2, 2, 3, 4 };
         [SerializeField] private float _blastCooldown = 5f;
+
+        [Header("What the skills leave on an enemy (ArcherEnemyStatus): ice from grade 2, fire at grade 3")]
+        [Tooltip("Seconds an enemy stays slowed after a skill hit (grades 2 and 3)")]
+        [SerializeField] private float _chillTime = 2.5f;
+        [Tooltip("How much slower it moves: 0.4 = 40% slower")]
+        [SerializeField, Range(0f, 0.9f)] private float _chillSlow = 0.4f;
+        [Tooltip("Grade 3: seconds the enemy burns, and the damage of every tick of the fire")]
+        [SerializeField] private float _burnTime = 3f;
+        [SerializeField] private int _burnDamage = 1;
+        [SerializeField] private float _burnInterval = 1f;
 
         [Header("Look")]
         [SerializeField, ColorUsage(false, true)] private Color _coldColor = new(0.85f, 0.93f, 1f);
+        [Tooltip("Grade 2: the same magic gone icy")]
+        [SerializeField, ColorUsage(false, true)] private Color _iceColor = new(0.5f, 0.82f, 1f);
         [SerializeField, ColorUsage(false, true)] private Color _fireColor = new(1f, 0.42f, 0.08f);
         [SerializeField, ColorUsage(false, true)] private Color _fireHot = new(1f, 0.82f, 0.35f);
         [SerializeField] private float _previewIntensity = 1.5f;
@@ -49,6 +63,10 @@ namespace Art.RiguliteArcher {
         /// what a skill's magic is made of for one crystal colour
         public class Palette {
             public bool Fire;
+            /// what a hit leaves on the enemy: 0 nothing, 1 ice (slow), 2 fire (slow + burn)
+            public int Effect;
+            public float ChillTime, ChillSlow, BurnTime, BurnInterval;
+            public int BurnDamage;
             public Color Main, Hot;
             public Shader Additive;
             public Texture2D Glow, Trail, Ring, Crescent, Sigil, Chevrons, RuneRing, Streak;
@@ -91,8 +109,12 @@ namespace Art.RiguliteArcher {
         /// a shoot input this frame belongs to a skill (aiming, or this very click cast one)
         public bool BlocksShoot => _aim != 0 || _usedFrame == Time.frameCount;
 
-        private bool FireGrade => _grades != null && _grades.Grade >= 3;
-        private Color Main => FireGrade ? _fireColor : _coldColor;
+        private int Grade => _grades != null ? _grades.Grade : 3;
+        private bool FireGrade => Grade >= 3;
+        private Color Main => FireGrade ? _fireColor : Grade == 2 ? _iceColor : _coldColor;
+
+        private int ByGrade(int[] table, int fallback) =>
+            table != null && table.Length > 0 ? table[Mathf.Clamp(Grade, 0, table.Length - 1)] : fallback;
         private string FxName => "ArcherStaffSkills FX (" + name + ")";
 
         // ------------------------------------------------------------------ setup
@@ -170,7 +192,10 @@ namespace Art.RiguliteArcher {
         private Palette PaletteNow() {
             bool fire = FireGrade;
             return new Palette {
-                Fire = fire, Main = fire ? _fireColor : _coldColor, Hot = fire ? _fireHot : Color.white,
+                Fire = fire, Main = Main, Hot = fire ? _fireHot : Color.white,
+                Effect = fire ? 2 : Grade == 2 ? 1 : 0,
+                ChillTime = _chillTime, ChillSlow = _chillSlow,
+                BurnTime = _burnTime, BurnDamage = _burnDamage, BurnInterval = _burnInterval,
                 Additive = _additive, Glow = _glowTex, Trail = _trailTex != null ? _trailTex : _glowTex,
                 Ring = s_ring, Crescent = s_crescent, Sigil = s_sigil, Chevrons = s_chevrons, Streak = s_streak,
                 RuneRing = _runeRingTex != null ? _runeRingTex : s_ring,
@@ -394,7 +419,7 @@ namespace Art.RiguliteArcher {
             var go = new GameObject("ArcherRuneBlast");
             go.transform.position = point + Vector3.up * 0.04f;
             _pending = go.AddComponent<ArcherRuneBlast>();
-            _pending.Setup(PaletteNow(), _blastRadius, _blastFuse, _blastDamage, transform);
+            _pending.Setup(PaletteNow(), _blastRadius, _blastFuse, ByGrade(_blastDamageByGrade, 3), transform);
             _pending.DrawSound = ArcherAudio.Play("rune_draw", point);
         }
 
@@ -411,7 +436,7 @@ namespace Art.RiguliteArcher {
                 Vector3 from = transform.position + dir * 0.45f;
                 from.y = transform.position.y + 0.05f;
                 go.transform.SetPositionAndRotation(from, Quaternion.LookRotation(dir, Vector3.up));
-                go.AddComponent<ArcherShockwave>().Setup(PaletteNow(), _waveRange - 0.45f, _waveSpeed, _waveWidth, _waveDamage);
+                go.AddComponent<ArcherShockwave>().Setup(PaletteNow(), _waveRange - 0.45f, _waveSpeed, _waveWidth, ByGrade(_waveDamageByGrade, 2));
                 ArcherAudio.Play("shockwave", from);
             } else if (_pending != null) {
                 _pending.Arm();
@@ -728,6 +753,7 @@ namespace Art.RiguliteArcher {
                     continue;
                 _hit.Add(e);
                 e.TakeHit(_damage, fwd);
+                ArcherEnemyStatus.Apply(e, _p);
             }
         }
 
@@ -857,6 +883,7 @@ namespace Art.RiguliteArcher {
                 Vector3 d = e.transform.position - c;
                 d.y = 0f;
                 e.TakeHit(_damage, d.sqrMagnitude > 1e-4f ? d.normalized : Vector3.forward);
+                ArcherEnemyStatus.Apply(e, _p);
             }
 
             _shock.gameObject.SetActive(true);

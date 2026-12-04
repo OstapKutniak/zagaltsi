@@ -41,9 +41,9 @@ namespace Art.RiguliteArcher {
         [Tooltip("Turn to the best enemy while drawing and send the arrow at it (keyboard aiming is too coarse otherwise)")]
         [SerializeField] private bool _aimAssist = true;
         [SerializeField] private float _aimRange = 13f;
-        [SerializeField] private int _arrowDamage = 1;
-        [Tooltip("Damage of the runic arrow (grade 3)")]
-        [SerializeField] private int _runeArrowDamage = 2;
+        [Tooltip("Damage of an arrow at outfit grades 0, 1, 2, 3. The staff's plain shot does the same;\n"
+            + "a crossbow bolt does this times the crossbow's factor")]
+        [SerializeField] private int[] _arrowDamageByGrade = { 1, 1, 2, 3 };
 
         [Header("Crossbow (R switches bow <-> crossbow; clips CBIdle, CBShoot, ...)")]
         [SerializeField] private KeyCode _swapKey = KeyCode.R;
@@ -928,7 +928,9 @@ namespace Art.RiguliteArcher {
             if (a == null) a = Instantiate(_arrowPrefab, pos, Quaternion.LookRotation(velocity, Vector3.up));
             else a.transform.rotation = Quaternion.LookRotation(velocity, Vector3.up);
             if (orb) a.transform.position = pos - velocity.normalized * a.TipOffset;   // its head starts in the crystal
-            int damage = _grades != null && _grades.Grade >= 3 ? _runeArrowDamage : _arrowDamage;
+            int damage = 1;
+            if (_arrowDamageByGrade != null && _arrowDamageByGrade.Length > 0)
+                damage = _arrowDamageByGrade[Mathf.Clamp(_grades != null ? _grades.Grade : 3, 0, _arrowDamageByGrade.Length - 1)];
             if (!orb && _crossbowMode && _crossbow != null) damage *= Mathf.Max(1, _cbDamageFactor);
             a.Damage = damage;
             if (orb) {

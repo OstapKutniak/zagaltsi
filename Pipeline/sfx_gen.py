@@ -898,6 +898,37 @@ save("emote_facepalm", emote_facepalm(), 0.7)
 save("emote_angry", emote_angry(), 0.7)
 save("emote_dance", emote_dance(), 0.5, tail_fade=0.0005, loop=True)
 
+# ------------------------------------------------------------------ what the staff skills leave on an enemy
+# (made last, so that every sound above comes out the same as before)
+def freeze():
+    # frost running over the enemy: a glassy crackle, a cold breath and two thin chinks
+    d = 0.45
+    ice = crackle(d, 260, 3800, 11000, 0.0012) * curve(d, [(0, 0), (0.02, 1), (0.2, 0.5), (d, 0)])
+    breath = hp(noise(d), 6000) * decay(d, 0.09, 0.004)
+    c1 = bell(0.3, 3300, tau=0.07)
+    c2 = bell(0.3, 4700, tau=0.05)
+    return place((ice, 0, 0.6), (breath, 0, 0.3), (c1, 0.01, 0.35), (c2, 0.07, 0.25))
+
+def ignite():
+    # it catches fire: a soft low fwoosh and the first sparks
+    d = 0.5
+    fw = whoosh(d, 300, 1600, q=0.8, attack=0.15, flutter=0.5, rate=28)
+    low = lp(noise(d), 260) * decay(d, 0.16, 0.02)
+    sp = crackle(d, 90, 1500, 6000, 0.002) * decay(d, 0.25, 0.01)
+    return place((fw, 0, 0.8), (low, 0, 0.6), (sp, 0.03, 0.35))
+
+def burn_tick(v):
+    # one bite of the fire: a short sizzle
+    d = 0.22
+    siz = bp(noise(d), 2300 + 300 * v, 7500) * decay(d, 0.05, 0.003)
+    sp = crackle(d, 140, 1800, 7000, 0.0015) * decay(d, 0.07, 0.002)
+    puff = lp(noise(d), 500) * decay(d, 0.04, 0.004)
+    return place((siz, 0, 0.5), (sp, 0, 0.45), (puff, 0, 0.5))
+
+save("freeze", dry(freeze()), 0.45)
+save("ignite", dry(ignite()), 0.5)
+variants("burn_tick", lambda v: dry(burn_tick(v)), 2, 0.4)
+
 with open(os.path.join(OUT, "_levels.txt"), "w") as f:
     for name, d, peak, rms in levels:
         f.write("%-18s %5.2f s  peak %.2f  rms %.3f\n" % (name, d, peak, rms))

@@ -25,14 +25,32 @@ namespace Art.RiguliteArcher {
         [SerializeField] private Color _batColor = new(0.62f, 0.22f, 1f);
 
         [System.NonSerialized] private bool _warned;
+        [System.NonSerialized] private Transform _nursery;
 
         /// A Gel (the drop) or a Wisp (the eye) at this point of the floor, facing the archer. Null if the prefab is missing.
         public PackEnemy SpawnAt(bool wisp, Vector3 point) => SpawnAt(wisp ? 1 : 0, point);
 
+        /// An enemy with its health multiplied. The pack's enemy takes its health from maxHealth in Awake, so the
+        /// copy is made under a switched-off parent (Awake waits), given the new maxHealth and only then let out.
+        private PackEnemy Make(PackEnemy prefab, Vector3 point, Quaternion rot, float health) {
+            int scaled = Mathf.Max(1, Mathf.FloorToInt(prefab.maxHealth * health + 0.5f));
+            if (scaled == prefab.maxHealth)
+                return Instantiate(prefab, point, rot);
+            if (_nursery == null) {
+                var go = new GameObject("EnemyNursery");
+                go.SetActive(false);
+                _nursery = go.transform;
+            }
+            PackEnemy enemy = Instantiate(prefab, point, rot, _nursery);
+            enemy.maxHealth = scaled;
+            enemy.transform.SetParent(null, true);
+            return enemy;
+        }
+
         /// 0 - a Gel, 1 - a Wisp, 2 - a bat (a Wisp instead, if the bat hasn't been set up in this project).
-        public PackEnemy SpawnAt(int kind, Vector3 point) {
+        public PackEnemy SpawnAt(int kind, Vector3 point, float health = 1f) {
             if (kind == 2) {
-                PackEnemy bat = SpawnBat(point);
+                PackEnemy bat = SpawnBat(point, health);
                 if (bat != null) return bat;
                 kind = 1;
             }
@@ -56,7 +74,7 @@ namespace Art.RiguliteArcher {
             Vector3 look = transform.position - point;
             look.y = 0f;
             Quaternion rot = look.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(look, Vector3.up) : Quaternion.identity;
-            PackEnemy enemy = Instantiate(prefab, point, rot);
+            PackEnemy enemy = Make(prefab, point, rot, health);
             enemy.aggroRadius = Mathf.Max(enemy.aggroRadius, _huntRadius);   // ArcherCombat sends it after the archer
             enemy.Defeated += OnDefeated;
             // our own polish on top of the pack's animation (see ArcherEnemyPolish.cs)
@@ -69,7 +87,7 @@ namespace Art.RiguliteArcher {
             return enemy;
         }
 
-        private PackEnemy SpawnBat(Vector3 point) {
+        private PackEnemy SpawnBat(Vector3 point, float health) {
             if (_batPrefab == null) {
                 var kit = Resources.Load<ArcherRoomKit>("ArcherRoomKit");
                 if (kit != null) _batPrefab = kit.bat;
@@ -83,7 +101,7 @@ namespace Art.RiguliteArcher {
             Vector3 look = transform.position - point;
             look.y = 0f;
             Quaternion rot = look.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(look, Vector3.up) : Quaternion.identity;
-            PackEnemy enemy = Instantiate(_batPrefab, point, rot);
+            PackEnemy enemy = Make(_batPrefab, point, rot, health);
             enemy.aggroRadius = Mathf.Max(enemy.aggroRadius, _huntRadius);
             enemy.Defeated += OnDefeated;
             StartCoroutine(PopIn(enemy.transform));
