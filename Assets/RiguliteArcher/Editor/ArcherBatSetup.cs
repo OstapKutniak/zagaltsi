@@ -107,11 +107,17 @@ namespace Art.RiguliteArcher.Editor {
             return clips.Count > 0;
         }
 
+        /// A texture that came with a two-line .meta is imported by this Unity as a cubemap: make sure both are plain 2D.
         private static void EnsureSwarmTexture() {
+            if (AssetImporter.GetAtPath(TexturePath) is TextureImporter body && body.textureShape != TextureImporterShape.Texture2D) {
+                body.textureShape = TextureImporterShape.Texture2D;
+                body.SaveAndReimport();
+            }
             if (AssetImporter.GetAtPath(SwarmPath) is not TextureImporter imp)
                 return;
-            if (imp.alphaIsTransparency && imp.wrapMode == TextureWrapMode.Clamp && !imp.mipmapEnabled)
+            if (imp.textureShape == TextureImporterShape.Texture2D && imp.alphaIsTransparency && imp.wrapMode == TextureWrapMode.Clamp && !imp.mipmapEnabled)
                 return;
+            imp.textureShape = TextureImporterShape.Texture2D;
             imp.alphaIsTransparency = true;
             imp.wrapMode = TextureWrapMode.Clamp;
             imp.mipmapEnabled = false;
@@ -133,9 +139,9 @@ namespace Art.RiguliteArcher.Editor {
                 material.shader = shader;
                 dirty = true;
             }
-            var texture = AssetDatabase.LoadAssetAtPath<Texture>(TexturePath);
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(TexturePath);
             if (texture == null) {
-                Debug.LogWarning("[Archer] bat: no texture at " + TexturePath + " - the bat stays white");
+                Debug.LogWarning("[Archer] bat: no 2D texture at " + TexturePath + " - the bat stays white");
             } else if (material.GetTexture("_BaseMap") != texture) {
                 material.SetTexture("_BaseMap", texture);
                 dirty = true;
