@@ -50,8 +50,17 @@ namespace Art.RiguliteArcher {
             return enemy;
         }
 
+        /// every enemy that comes (enemy, kind asked for, point, health factor): the host's game tells the guest's
+        public static event System.Action<PackEnemy, int, Vector3, float> Spawned;
+
         /// 0 - a Gel, 1 - a Wisp, 2 - a bat, 3 - a plant turret (a Wisp instead, if ours hasn't been set up in this project).
         public PackEnemy SpawnAt(int kind, Vector3 point, float health = 1f) {
+            PackEnemy e = Spawn(kind, point, health);
+            if (e != null) Spawned?.Invoke(e, kind, point, health);
+            return e;
+        }
+
+        private PackEnemy Spawn(int kind, Vector3 point, float health) {
             if (kind == 3) {
                 PackEnemy turret = SpawnTurret(point, health);
                 if (turret != null) return turret;

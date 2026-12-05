@@ -164,7 +164,7 @@ namespace Art.RiguliteArcher {
             _enemy.hitStun = 0f;
             _enemy.knockback = 0f;
             try {
-                _enemy.TakeHit(_burnDamage, -_enemy.transform.forward);
+                if (!ArcherNet.Cosmetic) _enemy.TakeHit(_burnDamage, -_enemy.transform.forward);
             } finally {
                 _enemy.hitStun = stun;
                 _enemy.knockback = push;

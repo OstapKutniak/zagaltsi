@@ -11,11 +11,12 @@ namespace Art.RiguliteArcher {
     ///
     /// The scene's hand-built arena is switched off and rooms are put together from the Roguelite Archer Kit modules
     /// by ArcherRoomPlan, one after another to the north, a short bridge between two rooms:
-    ///  - the start room has a gate on one side only; room N holds 2 x N enemies, each a Gel or a Wisp at random;
+    ///  - the start room has a gate on one side only; room N holds 2 x N enemies (3 x N on two players, 4 x N on
+    ///    three), each a Gel or a Wisp at random;
     ///  - the room beyond the gate is already built, under a green fog of war: its shape just shows through;
     ///  - while enemies live the gate is sealed (red veil); the last one down, it opens (the veil turns green);
     ///  - stepping into the gate blows the fog away from the gate outward, and the room after the next is prepared;
-    ///  - once inside the new room the way back is sealed and its enemies appear.
+    ///  - once inside the new room the way back is sealed, its enemies appear and the archer gets a point of health.
     [DefaultExecutionOrder(45)]
     public class ArcherDungeon : MonoBehaviour {
         private const string PrefabDir = "Assets/RetroStyleGames/RogueliteArcherKit/URP/Prefabs/";
@@ -132,6 +133,30 @@ namespace Art.RiguliteArcher {
         /// the room the archer fights in, 1 = the start room (0 before the run is set up)
         public int RoomNumber => _current != null ? _current.Plan.Index : 0;
 
+        // ---- a game on two (ArcherNetGame): both games build the same rooms from the host's seed; only the host's
+        // game brings enemies, and it tells the guest's when a room is cleared. Either archer opens the way on.
+        /// the seed of a game on two (0 = alone)
+        public static int NetSeed;
+        /// the other players' archers (up to two)
+        public static readonly List<Transform> OtherArchers = new();
+        /// a room was cleared in the host's game (its number)
+        public static event System.Action<int> RoomCleared;
+        [System.NonSerialized] private int _netCleared;
+
+        /// the guest's game: the host's game cleared this room
+        public void NetClear(int room) => _netCleared = Mathf.Max(_netCleared, room);
+
+        /// is any archer in this area
+        private bool AnyArcher(System.Func<Vector3, bool> test) {
+            if (test(transform.position)) return true;
+            foreach (Transform other in OtherArchers)
+                if (other != null && test(other.position)) return true;
+            return false;
+        }
+
+        /// enemies a room brings for each step of depth: 2 alone, one more for every other player (3 on two, 4 on three)
+        private int EnemiesPerRoom => _enemiesPerRoom + (ArcherNet.InMatch ? Mathf.Max(0, ArcherNet.PlayerCount - 1) : 0);
+
         private Room After(Room r) {
             int i = _rooms.IndexOf(r);
             return i >= 0 && i + 1 < _rooms.Count ? _rooms[i + 1] : null;
@@ -216,7 +241,7 @@ namespace Art.RiguliteArcher {
             float a = Mathf.Clamp01(_fogShade);
             _shadeTint = new Color(1f - a + a * around.r / stone.r, 1f - a + a * around.g / stone.g, 1f - a + a * around.b / stone.b, 1f);
 
-            int seed = _seed != 0 ? _seed : System.Environment.TickCount;
+            int seed = _seed != 0 ? _seed : NetSeed != 0 ? NetSeed : System.Environment.TickCount;
             _rnd = new System.Random(seed);
 
             // the start room, under the archer's feet
@@ -492,10 +517,13 @@ namespace Art.RiguliteArcher {
 
             if (cur.WaveAt > 0f && Time.time >= cur.WaveAt) {
                 cur.WaveAt = -1f;
-                StartCoroutine(Wave(cur));
+                if (!ArcherNet.Cosmetic) StartCoroutine(Wave(cur));   // the guest's enemies come from the host's game
             }
-            if (cur.Spawned && !cur.Cleared && cur.Alive == 0) {
+            bool clear = ArcherNet.Cosmetic ? _netCleared >= cur.Plan.Index : cur.Spawned && cur.Alive == 0;
+            if (clear && !cur.Cleared) {
                 cur.Cleared = true;
+                if (ArcherNet.InMatch && !ArcherNet.Cosmetic) RoomCleared?.Invoke(cur.Plan.Index);
+                if (ArcherNet.InMatch) ReviveArchers();
                 if (cur.ExitBlock != null) cur.ExitBlock.SetActive(false);
                 cur.Exit?.Open();
                 ArcherAudio.Play("gate_open", 0.9f);
@@ -506,7 +534,7 @@ namespace Art.RiguliteArcher {
             if (cur.Cleared && !cur.Revealed && next != null && next.Built) {
                 // in the gateway: the fog over the next room goes
                 Vector3 gate = cur.ExitPoint;
-                if (me.z > gate.z - 0.2f && Mathf.Abs(me.x - gate.x) < 1.6f) {
+                if (AnyArcher(p => p.z > gate.z - 0.2f && Mathf.Abs(p.x - gate.x) < 1.6f)) {
                     cur.Revealed = true;
                     cur.Exit?.Burst();
                     ArcherAudio.Play("fog_reveal");
@@ -515,15 +543,19 @@ namespace Art.RiguliteArcher {
                     StartCoroutine(Prepare(next, false));
                 }
             }
-            if (cur.Revealed && next != null && me.z > next.Origin.z + 1.3f) {
+            if (cur.Revealed && next != null && AnyArcher(p => p.z > next.Origin.z + 1.3f)) {
                 // inside the new room: the way back closes, its enemies come
                 _current = next;
                 ArcherTrap.ActiveRoom = next.Root;
-                if (next.EntryBlock != null) next.EntryBlock.SetActive(true);
+                // on two the way back stays open: the other archer may still be behind
+                if (next.EntryBlock != null && !ArcherNet.InMatch) next.EntryBlock.SetActive(true);
                 next.Entry?.Seal();
                 ArcherAudio.Play("gate_seal");
                 next.WaveAt = Time.time + 0.45f;
-                Banner("Room " + next.Plan.Index, _enemiesPerRoom * next.Plan.Index + " enemies");
+                Banner("Room " + next.Plan.Index, EnemiesPerRoom * next.Plan.Index + " enemies");
+                // through the gate into a new room: a point of health back
+                var combat = GetComponent<ArcherCombat>();
+                if (combat != null) combat.Heal(1);
                 // rooms far behind are let go
                 while (_rooms.Count > 0 && _rooms[0].Plan.Index < next.Plan.Index - 1) {
                     Drop(_rooms[0]);
@@ -547,6 +579,11 @@ namespace Art.RiguliteArcher {
                 if (_flashes[i].Tick(dt)) _flashes.RemoveAt(i);
         }
 
+        /// on two a fallen archer gets up when the room is cleared
+        private void ReviveArchers() {
+            if (_ctrl != null && _ctrl.IsDead) _ctrl.Revive();
+        }
+
         private void Drop(Room room) {
             room.Exit?.Dispose();
             room.Entry?.Dispose();
@@ -556,7 +593,7 @@ namespace Art.RiguliteArcher {
 
         private IEnumerator Wave(Room room) {
             if (_spawner == null) _spawner = GetComponent<ArcherEnemySpawner>();
-            room.Wanted = Mathf.Max(1, _enemiesPerRoom * room.Plan.Index);
+            room.Wanted = Mathf.Max(1, EnemiesPerRoom * room.Plan.Index);
             List<Vector3> points = SpawnPoints(room, room.Wanted);
             int turrets = 0;
             foreach (Vector3 point in points) {

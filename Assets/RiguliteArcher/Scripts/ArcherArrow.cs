@@ -106,7 +106,7 @@ namespace Art.RiguliteArcher {
                 TrailRenderer trail = GetComponentInChildren<TrailRenderer>();
                 if (trail != null) trail.emitting = false;
                 if (enemy != null) {
-                    enemy.TakeHit(Damage, _velocity);
+                    if (!ArcherNet.Cosmetic) enemy.TakeHit(Damage, _velocity);   // a guest's arrows only show; the host's game hits
                     if (enemy.Dead) _stuckLifetime = Mathf.Min(_stuckLifetime, 0.6f);   // don't outlive the fading body
                 }
                 if (!Silent)

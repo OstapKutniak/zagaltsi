@@ -13,7 +13,8 @@ namespace Art.RiguliteArcher.Editor {
     ///  - Animations/AC_RiguliteMenu.controller gets the states Sit and SitBack;
     ///  - the pictures in Resources/ArcherMenu are imported as plain 2D pictures of full quality;
     ///  - Scenes/Archer_Menu.unity is made (a camera and the ArcherMenu component with its references);
-    ///  - the menu scene goes first into Build Settings, the game scene after it.
+    ///  - the menu scene goes first into Build Settings, the game scene after it;
+    ///  - Play in the editor starts from the menu (Tools/Rigulite Archer/Play From Menu switches it).
     /// Runs by itself after a script reload; idempotent. Tools/Rigulite Archer/Rebuild Menu Scene makes the scene anew.
     [InitializeOnLoad]
     public static class ArcherMenuSetup {
@@ -26,7 +27,36 @@ namespace Art.RiguliteArcher.Editor {
         // take -> clip -> animator state
         private static readonly (string take, string clip, string state)[] Clips = {
             ("Archer_Menu_Sit", "MenuSit", "Sit"), ("Archer_Menu_SitBack", "MenuSitBack", "SitBack"),
+            ("Archer_Idle", "Idle", "Stand"),   // the third player stands (ArcherFoldArms folds his arms over it)
         };
+
+        // Play in the editor starts from the menu, whatever scene is open (as a build does). Switch off in
+        // Tools/Rigulite Archer/Play From Menu to press Play straight into the scene that is open.
+        private const string PlayFromMenuPref = "RiguliteArcher.PlayFromMenu";
+        private const string PlayFromMenuItem = "Tools/Rigulite Archer/Play From Menu";
+
+        private static bool PlayFromMenu {
+            get => EditorPrefs.GetBool(PlayFromMenuPref, true);
+            set => EditorPrefs.SetBool(PlayFromMenuPref, value);
+        }
+
+        [MenuItem(PlayFromMenuItem)]
+        private static void TogglePlayFromMenu() {
+            PlayFromMenu = !PlayFromMenu;
+            ApplyPlayStart();
+            Debug.Log(PlayFromMenu ? "[Archer] Play starts from the main menu" : "[Archer] Play starts in the open scene");
+        }
+
+        [MenuItem(PlayFromMenuItem, true)]
+        private static bool TogglePlayFromMenuCheck() {
+            Menu.SetChecked(PlayFromMenuItem, PlayFromMenu);
+            return true;
+        }
+
+        private static void ApplyPlayStart() {
+            SceneAsset menu = PlayFromMenu ? AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) : null;
+            if (EditorSceneManager.playModeStartScene != menu) EditorSceneManager.playModeStartScene = menu;
+        }
 
         static ArcherMenuSetup() {
             EditorApplication.delayCall += RunWhenEditing;
@@ -37,6 +67,7 @@ namespace Art.RiguliteArcher.Editor {
 
         private static void RunWhenEditing() {
             if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            ApplyPlayStart();
             try { Run(false); } catch (System.Exception e) { Debug.LogWarning("[Archer] menu setup failed: " + e); }
         }
 
@@ -49,6 +80,7 @@ namespace Art.RiguliteArcher.Editor {
             EnsureController();
             EnsureScene(remakeScene);
             EnsureBuildSettings();
+            ApplyPlayStart();
         }
 
         private static void EnsureArt() {
@@ -84,6 +116,7 @@ namespace Art.RiguliteArcher.Editor {
             ModelImporterClipAnimation like = clips.FirstOrDefault(x => x.name == "Idle");
             bool changed = false;
             foreach ((string take, string clip, string _) in Clips) {
+                if (!take.StartsWith("Archer_Menu_")) continue;   // the game's own clips (Idle) are set up elsewhere
                 ModelImporterClipAnimation src = imp.defaultClipAnimations.FirstOrDefault(x => x.takeName.EndsWith(take));
                 if (src == null) continue;   // FBX not re-exported yet
                 ModelImporterClipAnimation have = clips.FirstOrDefault(x => x.name == clip);
@@ -228,6 +261,8 @@ namespace Art.RiguliteArcher.Editor {
                         clip.SampleAnimation(archer, shot.time + i * 0.9f);
                 }
                 menu.ShowSecond(shot.second);
+                menu.ShowThird(shot.second);
+                foreach (ArcherFoldArms fold in Object.FindObjectsByType<ArcherFoldArms>(FindObjectsSortMode.None)) fold.Apply(shot.time);
                 foreach (ParticleSystem ps in menu.GetComponentsInChildren<ParticleSystem>())
                     ps.Simulate(2f + shot.time, true, true);
                 var rt = new RenderTexture(shot.w, shot.h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);

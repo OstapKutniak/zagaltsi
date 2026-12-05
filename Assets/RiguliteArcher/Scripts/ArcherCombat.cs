@@ -39,6 +39,19 @@ namespace Art.RiguliteArcher {
         public int Kills { get; private set; }
         public PackHero TargetProxy => _proxy;
 
+        /// Who decides this archer's health in a game on two (ArcherNetGame). Enemies live only in the host's game:
+        /// - Local: alone, or the host's own archer: everything as before.
+        /// - LocalGuest: the guest's own archer: the enemies shown here are puppets and can't hurt him; the host
+        ///   sends the hits (NetDamage). Traps still hurt him here.
+        /// - RemoteOnHost: the guest's archer in the host's game: enemies hunt and hit it, but the hits go to the
+        ///   guest (RemoteHurt) and the health shown is what he reports (NetHealth).
+        /// - RemoteOnGuest: the host's archer in the guest's game: nothing touches it; health = NetHealth.
+        public enum NetRole { Local, LocalGuest, RemoteOnHost, RemoteOnGuest }
+        public NetRole Net { get; set; }
+        public int NetHealth { get; set; } = -1;
+        /// RemoteOnHost: an enemy hit the guest's archer (damage, direction, heavy)
+        public event System.Action<int, Vector3, bool> RemoteHurt;
+
         /// An enemy whose blow is heavy sets this to Time.frameCount right before it hits the archer. Heavy blows
         /// break a skill being cast; light ones (a wisp's bolt, a bat's bite) only hurt. A gel's jump is heavy too:
         /// its script is the pack's, so that one is recognised by a gel attacking right next to the archer.
@@ -83,6 +96,24 @@ namespace Art.RiguliteArcher {
                 return;
 
             bool dead = _ctrl.IsDead;
+            if (Net == NetRole.RemoteOnGuest || Net == NetRole.RemoteOnHost) {
+                if (NetHealth >= 0) _health = Mathf.Min(NetHealth, _maxHealth);
+                if (dead) {
+                    if (!_proxy.Dead) _proxy.TakeHit(int.MaxValue, Vector3.zero);
+                    _lastProxyHealth = _proxy.Health;
+                    return;
+                }
+                if (_proxy.Dead) _proxy.Revive(transform.position, transform.rotation);
+                if (Net == NetRole.RemoteOnGuest) {
+                    _lastProxyHealth = _proxy.Health;   // cosmetic shots here hit nobody
+                    return;
+                }
+                int ph = _proxy.Health;
+                if (ph < _lastProxyHealth) ApplyDamage(_lastProxyHealth - ph);
+                _lastProxyHealth = ph;
+                Hunt();
+                return;
+            }
             if (dead && _health > 0) {
                 _health = 0;   // killed with the K key
                 LastDamageTime = Time.unscaledTime;
@@ -96,7 +127,7 @@ namespace Art.RiguliteArcher {
             }
 
             int proxyHealth = _proxy.Health;
-            if (!dead && proxyHealth < _lastProxyHealth)
+            if (!dead && proxyHealth < _lastProxyHealth && Net != NetRole.LocalGuest)   // the guest's hits come from the host
                 ApplyDamage(_lastProxyHealth - proxyHealth);
             _lastProxyHealth = proxyHealth;
 
@@ -110,7 +141,11 @@ namespace Art.RiguliteArcher {
                 return;
             }
 
-            // every enemy in reach hunts the archer (the proxy is disabled, so the pack's own "aggro when shot" can't find it)
+            Hunt();
+        }
+
+        /// every enemy in reach hunts the archer (the proxy is disabled, so the pack's own "aggro when shot" can't find it)
+        private void Hunt() {
             var all = PackEnemy.All;
             for (int i = 0; i < all.Count; i++) {
                 PackEnemy e = all[i];
@@ -139,10 +174,6 @@ namespace Art.RiguliteArcher {
         private void ApplyDamage(int damage) {
             if (Time.time < _invulnerableUntil || (_rollDodges && _ctrl.IsDodging))
                 return;
-            _health = Mathf.Max(0, _health - damage);
-            _invulnerableUntil = Time.time + _hitInvulnerability;
-            LastDamageTime = Time.unscaledTime;
-
             // the proxy doesn't tell where the hit came from: push away from the nearest enemy
             Vector3 dir = -transform.forward;
             PackEnemy nearest = PackEnemy.FindNearest(transform.position, 40f, true);
@@ -160,6 +191,36 @@ namespace Art.RiguliteArcher {
                 heavy = to.magnitude < 1.7f;
             }
 
+            if (Net == NetRole.RemoteOnHost) {
+                // the guest's own game decides (his roll, his grace time): a short grace here only against a flood
+                _invulnerableUntil = Time.time + _hitInvulnerability * 0.5f;
+                RemoteHurt?.Invoke(damage, dir, heavy);
+                return;
+            }
+            Hurt(damage, dir, heavy);
+        }
+
+        /// Health back (a level up, a new room), never above the most. Only for an archer this game runs: the other
+        /// players' archers show what their own games report.
+        public void Heal(int amount) {
+            if (amount <= 0 || !_ready || _ctrl == null || _ctrl.IsDead || _health <= 0) return;
+            if (Net == NetRole.RemoteOnHost || Net == NetRole.RemoteOnGuest) return;
+            int before = _health;
+            _health = Mathf.Min(_maxHealth, _health + amount);
+            if (_health > before) LastHealTime = Time.unscaledTime;
+        }
+
+        /// The guest's archer, hit in the host's game (ArcherNetGame): the same rules as a hit here.
+        public void NetDamage(int damage, Vector3 dir, bool heavy) {
+            if (!_ready || _ctrl == null || _ctrl.IsDead || Time.time < _invulnerableUntil || (_rollDodges && _ctrl.IsDodging))
+                return;
+            Hurt(damage, dir, heavy);
+        }
+
+        private void Hurt(int damage, Vector3 dir, bool heavy) {
+            _health = Mathf.Max(0, _health - damage);
+            _invulnerableUntil = Time.time + _hitInvulnerability;
+            LastDamageTime = Time.unscaledTime;
             if (_health <= 0) _ctrl.Kill();
             else _ctrl.TakeHit(dir, heavy);
         }

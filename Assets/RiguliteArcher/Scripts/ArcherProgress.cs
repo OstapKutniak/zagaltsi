@@ -51,7 +51,12 @@ namespace Art.RiguliteArcher {
             if (Level >= MaxLevel) Xp = 0f;
             // a level up has its own sound (the light gathers for 0.32 s, as in Burst); a point of experience rings
             // higher the fuller the bar is
-            if (Level > before) ArcherAudio.Play("level_up");
+            if (Level > before) {
+                ArcherAudio.Play("level_up");
+                // each level up gives two points of health back
+                var combat = GetComponent<ArcherCombat>();
+                if (combat != null) combat.Heal(2 * (Level - before));
+            }
             else ArcherAudio.Play("xp", 0.9f, 1f + 0.4f * Mathf.Clamp01(Xp / Mathf.Max(XpNeeded, 1e-3f)), 0.12f);
         }
 

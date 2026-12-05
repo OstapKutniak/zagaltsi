@@ -752,7 +752,7 @@ namespace Art.RiguliteArcher {
                 if (along < from - 0.5f || along > to + 0.35f || side > WidthAt(along) * 0.5f + 0.3f)
                     continue;
                 _hit.Add(e);
-                e.TakeHit(_damage, fwd);
+                if (!ArcherNet.Cosmetic) e.TakeHit(_damage, fwd);
                 ArcherEnemyStatus.Apply(e, _p);
             }
         }
@@ -882,7 +882,7 @@ namespace Art.RiguliteArcher {
             foreach (PackEnemy e in struck) {
                 Vector3 d = e.transform.position - c;
                 d.y = 0f;
-                e.TakeHit(_damage, d.sqrMagnitude > 1e-4f ? d.normalized : Vector3.forward);
+                if (!ArcherNet.Cosmetic) e.TakeHit(_damage, d.sqrMagnitude > 1e-4f ? d.normalized : Vector3.forward);
                 ArcherEnemyStatus.Apply(e, _p);
             }
 

@@ -14,6 +14,9 @@ namespace Art.RiguliteArcher {
             public int Grade;
             /// grade 0 (no hood, no scarf); separate because Grade == 0 means "no grade key"
             public bool Grade0;
+            /// the move as a world direction (the other player's archer, ArcherNetGame): Move and the camera are skipped
+            public Vector3 World;
+            public bool HasWorld;
         }
 
         [SerializeField] private Animator _animator;
@@ -199,6 +202,18 @@ namespace Art.RiguliteArcher {
 
         /// set by tests to drive the character without a keyboard
         public InputFrame? InputOverride { get; set; }
+        /// the other player's archer in a game on two (ArcherNetGame): driven over the network, it adds none of the
+        /// player's own systems (enemies, HUD, rooms, the controls scroll) and is not where the sounds are heard from
+        public bool Remote { get; set; }
+        /// what this archer did in the last frame (the input it acted on, its move as a world direction)
+        public InputFrame LastInput { get; private set; }
+        public Vector3 LastMove { get; private set; }
+        /// 0 bow, 1 crossbow, 2 staff
+        public int Weapon => _staffMode ? 2 : _crossbowMode ? 1 : 0;
+        public bool Grounded => _state == State.Move;
+        /// a staff skill was cast (skill, point) / an emote was played (state, length, loop): sent to the other player
+        public event System.Action<int, Vector3> SkillCast;
+        public event System.Action<string, float, bool> EmotePlayed;
         public bool IsDead => _state == State.Dead;
         public bool IsEmoting => _state == State.Emote;
         /// in the travelling part of the dodge roll (attacks pass through)
@@ -283,6 +298,7 @@ namespace Art.RiguliteArcher {
             _emoteLength = length;
             _emoteLoop = loop;
             Enter(State.Emote);
+            EmotePlayed?.Invoke(state, length, loop);
             return true;
         }
 
@@ -298,6 +314,7 @@ namespace Art.RiguliteArcher {
             _skill = skill;
             _skillAim = point;
             Enter(State.Skill);
+            SkillCast?.Invoke(skill, point);
             return true;
         }
 
@@ -311,6 +328,13 @@ namespace Art.RiguliteArcher {
             _launchHold = 0.45f;
             Enter(State.Air);
             ArcherAudio.Play("jump", transform.position, 0.8f, 0.85f);
+        }
+
+        /// up again (a game on two: when the room is cleared)
+        public void Revive() {
+            if (_state != State.Dead) return;
+            Enter(State.Move);
+            ArcherAudio.Play("revive", transform.position);
         }
 
         public void Kill() {
@@ -382,7 +406,9 @@ namespace Art.RiguliteArcher {
                 }
             }
 
-            Vector3 dir = WorldDir(inp.Move);
+            Vector3 dir = inp.HasWorld ? inp.World : WorldDir(inp.Move);
+            LastInput = inp;
+            LastMove = dir;
             Vector3 motion = Vector3.zero;
 
             switch (_state) {
@@ -547,6 +573,15 @@ namespace Art.RiguliteArcher {
         }
 
         /// R: bow -> crossbow -> staff -> bow, skipping a weapon the model or the animator doesn't have yet
+        /// the other player's archer holds what he holds (a swap can be missed on the way)
+        public void NetWeapon(int weapon) {
+            for (int i = 0; i < 2 && Weapon != weapon && _state == State.Move; i++) {
+                int before = Weapon;
+                NextWeapon();
+                if (Weapon == before) break;
+            }
+        }
+
         private void NextWeapon() {
             if (_progress != null && !_progress.WeaponsUnlocked) {
                 ArcherAudio.Play("deny");
@@ -591,6 +626,21 @@ namespace Art.RiguliteArcher {
 
         private void LateUpdate() {
             // also after a script reload in Play mode (Awake doesn't run again then)
+            if (!_vfxChecked && Remote) {
+                // the other player's archer: only what it needs to look and fight like him
+                _vfxChecked = true;
+                if (GetComponent<ArcherVfx>() == null) gameObject.AddComponent<ArcherVfx>();
+                if (GetComponent<ArcherCombat>() == null) gameObject.AddComponent<ArcherCombat>();
+                if (_crossbow == null) _crossbow = GetComponent<ArcherCrossbow>();
+                if (_crossbow == null) _crossbow = gameObject.AddComponent<ArcherCrossbow>();
+                if (_staff == null) _staff = GetComponent<ArcherStaff>();
+                if (_staff == null) _staff = gameObject.AddComponent<ArcherStaff>();
+                if (_skills == null) _skills = GetComponent<ArcherStaffSkills>();
+                if (_skills == null) _skills = gameObject.AddComponent<ArcherStaffSkills>();
+                _progress = GetComponent<ArcherProgress>();
+                if (_progress == null) _progress = gameObject.AddComponent<ArcherProgress>();
+                if (GetComponent<ArcherPalette>() == null) gameObject.AddComponent<ArcherPalette>();
+            }
             if (!_vfxChecked) {
                 _vfxChecked = true;
                 if (GetComponent<ArcherVfx>() == null) gameObject.AddComponent<ArcherVfx>();
@@ -969,7 +1019,7 @@ namespace Art.RiguliteArcher {
         private PackEnemy PickAimTarget() {
             PackEnemy best = null;
             float bestScore = float.MaxValue;
-            var all = PackEnemy.All;
+            var all = ArcherNet.Targets;   // in a guest's game the enemies are the host's, shown here (ArcherNetGame)
             float range = _staffMode ? Mathf.Min(_aimRange, _stRange + 0.4f) : _aimRange;   // the staff: only who the orb can reach
             for (int i = 0; i < all.Count; i++) {
                 PackEnemy e = all[i];

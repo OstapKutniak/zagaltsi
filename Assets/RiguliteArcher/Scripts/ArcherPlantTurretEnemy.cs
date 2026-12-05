@@ -354,7 +354,11 @@ namespace Art.RiguliteArcher {
         private ArcherPoisonMark _mark;
         private Vector3 _last;
 
+        /// every glob thrown (from, to, flight, height, radius, colour): the host's game shows it in the guest's
+        public static event System.Action<Vector3, Vector3, float, float, float, Color> Launched;
+
         public static ArcherPoisonGlob Launch(Vector3 from, Vector3 to, float flight, float height, float radius, int damage, bool heavy, Color color) {
+            Launched?.Invoke(from, to, flight, height, radius, color);
             var go = new GameObject("PoisonGlob");
             go.transform.position = from;
             var g = go.AddComponent<ArcherPoisonGlob>();

@@ -78,7 +78,7 @@ namespace Art.RiguliteArcher {
             // ---- enemy bars
             _bars ??= new Dictionary<PackEnemy, EnemyBar>();
             _gone ??= new List<PackEnemy>();
-            var all = PackEnemy.All;
+            var all = ArcherNet.Targets;
             for (int i = 0; i < all.Count; i++) {
                 PackEnemy e = all[i];
                 if (e == null) continue;
@@ -194,7 +194,7 @@ namespace Art.RiguliteArcher {
 
             // small line above the panel: what is on the field
             int alive = 0;
-            var all = PackEnemy.All;
+            var all = ArcherNet.Targets;
             for (int i = 0; i < all.Count; i++)
                 if (all[i] != null && !all[i].Dead) alive++;
             if (alive > 0 || _combat.Kills > 0)

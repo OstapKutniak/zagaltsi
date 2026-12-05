@@ -14,6 +14,7 @@ namespace Art.RiguliteArcher {
         public Mesh[] trapMeshes;         // SM_RiguliteTrap_<part> (ArcherTrapSetup fills these three)
         public Material trapMaterial;
         public Shader groundWithHoles;    // the ground under the rooms, cut open under the pits
+        public GameObject archer;         // P_RiguliteArcher: the other player's archer in a game on two (ArcherNetGame)
 
         public Mesh TrapMesh(string part) {
             if (trapMeshes == null) return null;

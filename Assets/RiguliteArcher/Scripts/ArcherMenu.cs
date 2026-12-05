@@ -45,6 +45,9 @@ namespace Art.RiguliteArcher {
         [Tooltip("On the stump")]
         [SerializeField] private Vector3 _seat2 = new(0.415f, 0f, 0.16f);
         [SerializeField] private Vector3 _facing2 = new(-0.62f, 0f, -0.78f);
+        [Tooltip("The third player: standing behind the one on the log, arms folded")]
+        [SerializeField] private Vector3 _seat3 = new(-2.08f, 0f, 0.98f);
+        [SerializeField] private Vector3 _facing3 = new(0.55f, 0f, -0.84f);
         [Tooltip("Size of the archers against the painting")]
         [SerializeField] private float _archerScale = 1.15f;
 
@@ -63,6 +66,9 @@ namespace Art.RiguliteArcher {
         [Tooltip("Is the second player (purple) at the fire. For now a test switch; later the lobby decides")]
         [SerializeField] private bool _secondSeated = true;
         [SerializeField] private KeyCode _secondKey = KeyCode.Alpha2;
+        [Tooltip("Is the third player (pink) standing by the fire. A test switch; in a party the lobby decides")]
+        [SerializeField] private bool _thirdStanding;
+        [SerializeField] private KeyCode _thirdKey = KeyCode.Alpha3;
 
         [Header("Look")]
         [SerializeField] private Color _dark = new(0.012f, 0.022f, 0.035f);
@@ -102,7 +108,7 @@ namespace Art.RiguliteArcher {
             public Transform T;
             public Material M;
             public float Anchor, X, Y, W, Aspect;      // anchor 0..1 across the screen; X, Y, W in screen heights
-            public int Group;                          // 0 always, 1 main menu, 2 settings
+            public int Group;                          // 0 always, otherwise the screen it is on (Main, Settings, Host)
             public System.Action Click;
             public System.Func<bool> Shown;
             public float Hover, Alpha = 1f;
@@ -112,17 +118,20 @@ namespace Art.RiguliteArcher {
         private readonly List<Layer> _layers = new();
         private readonly List<Item> _items = new();
         private readonly List<Material> _mats = new();
-        private readonly GameObject[] _archers = new GameObject[2];
+        private readonly GameObject[] _archers = new GameObject[3];
         private Camera _cam;
-        private Transform _root, _second, _secondShadow, _glow;
+        private Transform _root, _second, _secondShadow, _third, _thirdShadow, _glow;
         private Material _glowMat, _groundMat;
         private Vector2 _mouse;
-        private bool _built, _settings, _full;
+        // the screens of the menu; the logo and the vignette (group 0) are on all of them
+        private const int Main = 1, Settings = 2, Host = 3;
+        private int _screen = Main;
+        private bool _built, _full, _starting;
         private int _volume = 5;
         private float _noteUntil = -1f;
         private Item _over;
 
-        public GameObject ArcherAt(int i) => _archers[Mathf.Clamp(i, 0, 1)];
+        public GameObject ArcherAt(int i) => _archers[Mathf.Clamp(i, 0, _archers.Length - 1)];
         public Camera View => _cam;
 
         private void Awake() {
@@ -310,6 +319,10 @@ namespace Art.RiguliteArcher {
             var secondMat = new Material(first) { name = "ArcherMenuSecond" };
             _mats.Add(secondMat);
             if (purple != null) secondMat.SetTexture("_BaseMap", purple);
+            var pink = Resources.Load<Texture2D>("ArcherPalette/T_RiguliteArcher_Atlas_P3");
+            var thirdMat = new Material(first) { name = "ArcherMenuThird" };
+            _mats.Add(thirdMat);
+            if (pink != null) thirdMat.SetTexture("_BaseMap", pink);
 
             Texture2D blob = Resources.Load<Texture2D>("ArcherVfx/T_ArcherGlow");
             Material shadow = Picture(blob, new Color(0f, 0f, 0f, 0.62f), 1950, 4);
@@ -317,6 +330,9 @@ namespace Art.RiguliteArcher {
             Transform seat = Seat(1, "Archer_OnStump", _seat2, _facing2, "SitBack", 0.37f, secondMat, shadow, out _secondShadow);
             _second = seat;
             ShowSecond(_secondSeated);
+            _third = Seat(2, "Archer_Standing", _seat3, _facing3, "Stand", 0.21f, thirdMat, shadow, out _thirdShadow);
+            if (_archers[2] != null) _archers[2].AddComponent<ArcherFoldArms>();
+            ShowThird(_thirdStanding);
         }
 
         private Transform Seat(int index, string name, Vector3 at, Vector3 facing, string state, float offset, Material mat, Material shadowMat, out Transform shadow) {
@@ -367,6 +383,12 @@ namespace Art.RiguliteArcher {
             _secondSeated = on;
             if (_second != null) _second.gameObject.SetActive(on);
             if (_secondShadow != null) _secondShadow.gameObject.SetActive(on);
+        }
+
+        public void ShowThird(bool on) {
+            _thirdStanding = on;
+            if (_third != null) _third.gameObject.SetActive(on);
+            if (_thirdShadow != null) _thirdShadow.gameObject.SetActive(on);
         }
 
         // ------------------------------------------------------------------ the fire
@@ -473,28 +495,34 @@ namespace Art.RiguliteArcher {
             Add("T_Menu_Logo", 0, 0.5f, 0f, _logoY, _logoWidth);
 
             float x = -_buttonsFromRight;
-            Add("T_Menu_Btn_Host", 1, 1f, x, _buttonsTop, _buttonWidth, StartGame);
-            Add("T_Menu_Btn_Find", 1, 1f, x, _buttonsTop - _buttonStep, _buttonWidth, () => _noteUntil = Time.unscaledTime + 2.5f);
-            Add("T_Menu_Btn_Settings", 1, 1f, x, _buttonsTop - _buttonStep * 2f, _buttonWidth, () => _settings = true);
-            Add("T_Menu_Btn_Quit", 1, 1f, x, _buttonsTop - _buttonStep * 3f, _buttonWidth, Quit);
-            Item note = Add("T_Menu_Note_Soon", 1, 1f, x, _buttonsTop - _buttonStep * 3.75f, _buttonWidth * 0.9f);
+            // Host Game opens a party (ArcherNet: a room on the server, its code and the invite are in the lobby panel);
+            // Find Game asks for a friend's code (the invite link joins by itself)
+            Add("T_Menu_Btn_Host", Main, 1f, x, _buttonsTop, _buttonWidth, () => { _screen = Host; ArcherNet.Ensure().Host(); });
+            Add("T_Menu_Btn_Find", Main, 1f, x, _buttonsTop - _buttonStep, _buttonWidth, () => ArcherNet.Ensure().ShowJoin(true));
+            Add("T_Menu_Btn_Settings", Main, 1f, x, _buttonsTop - _buttonStep * 2f, _buttonWidth, () => _screen = Settings);
+            Add("T_Menu_Btn_Quit", Main, 1f, x, _buttonsTop - _buttonStep * 3f, _buttonWidth, Quit);
+            Item note = Add("T_Menu_Note_Soon", Main, 1f, x, _buttonsTop - _buttonStep * 3.75f, _buttonWidth * 0.9f);
             note.Shown = () => Time.unscaledTime < _noteUntil;
+
+            // the Host screen: for now the host alone starts the match; the lobby (who sits at the fire) comes here later
+            Add("T_Menu_Btn_Start", Host, 1f, x, _buttonsTop, _buttonWidth, StartGame);
+            Add("T_Menu_Btn_Back", Host, 1f, x, _buttonsTop - _buttonStep, _buttonWidth, () => { _screen = Main; ArcherNet.Instance?.Leave(); });
 
             // the settings scroll: rows are where menu_art.py has written "SOUND" and "FULL SCREEN" on it
             const float pw = 0.62f, py = 0.47f;
-            Item panel = Add("T_Menu_Panel", 2, 0.5f, 0f, py, pw);
+            Item panel = Add("T_Menu_Panel", Settings, 0.5f, 0f, py, pw);
             float ph = pw / panel.Aspect, top = py + ph * 0.5f, left = -pw * 0.5f;
             for (int i = 0; i < 5; i++) {
                 int level = i + 1;
-                Item pip = Add("T_Menu_Pip", 2, 0.5f, left + pw * (0.53f + i * 0.058f), top - ph * 0.43f, 0.036f, () => SetVolume(_volume == level ? level - 1 : level), 1);
+                Item pip = Add("T_Menu_Pip", Settings, 0.5f, left + pw * (0.53f + i * 0.058f), top - ph * 0.43f, 0.036f, () => SetVolume(_volume == level ? level - 1 : level), 1);
                 pip.Shown = null;
                 _pips.Add(pip);
             }
             float boxX = left + pw * 0.70f, boxY = top - ph * 0.58f;
-            Add("T_Menu_Box", 2, 0.5f, boxX, boxY, 0.05f, ToggleFullScreen, 1);
-            Item tick = Add("T_Menu_Tick", 2, 0.5f, boxX + 0.004f, boxY + 0.004f, 0.05f, null, 2);
+            Add("T_Menu_Box", Settings, 0.5f, boxX, boxY, 0.05f, ToggleFullScreen, 1);
+            Item tick = Add("T_Menu_Tick", Settings, 0.5f, boxX + 0.004f, boxY + 0.004f, 0.05f, null, 2);
             tick.Shown = () => _full;
-            Add("T_Menu_Btn_Back", 2, 0.5f, 0f, top - ph * 0.75f, 0.24f, () => _settings = false, 1);
+            Add("T_Menu_Btn_Back", Settings, 0.5f, 0f, top - ph * 0.75f, 0.24f, () => _screen = Main, 1);
         }
 
         private readonly List<Item> _pips = new();
@@ -510,12 +538,20 @@ namespace Art.RiguliteArcher {
             Screen.fullScreen = _full;
         }
 
+        /// Start Game on the Host screen: the host starts the match
         private void StartGame() {
+            if (_starting)
+                return;
             if (!Application.CanStreamedLevelBeLoaded(_gameScene)) {
                 Debug.LogWarning("[ArcherMenu] scene " + _gameScene + " is not in Build Settings (Tools/Rigulite Archer/Rebuild Menu Scene adds it)");
                 return;
             }
-            SceneManager.LoadScene(_gameScene);
+            _starting = true;
+            if (ArcherNet.IsHost) ArcherNet.Instance.StartMatch();   // the friend's game starts with this one
+            else {
+                ArcherNet.Instance?.Leave();
+                SceneManager.LoadScene(_gameScene);
+            }
         }
 
         private static void Quit() {
@@ -529,7 +565,14 @@ namespace Art.RiguliteArcher {
         // ------------------------------------------------------------------ every frame
         private void Update() {
             if (Input.GetKeyDown(_secondKey)) ShowSecond(!_secondSeated);
-            if (_settings && Input.GetKeyDown(KeyCode.Escape)) _settings = false;
+            if (Input.GetKeyDown(_thirdKey)) ShowThird(!_thirdStanding);
+            // in a party the fire has as many archers as there are players
+            if (ArcherNet.Mode != ArcherNet.Role.None) {
+                int players = ArcherNet.PlayerCount;
+                if ((players >= 2) != _secondSeated) ShowSecond(players >= 2);
+                if ((players >= 3) != _thirdStanding) ShowThird(players >= 3);
+            }
+            if (_screen != Main && Input.GetKeyDown(KeyCode.Escape)) _screen = Main;
             Vector2 mouse = new(Input.mousePosition.x / Mathf.Max(1, Screen.width), Input.mousePosition.y / Mathf.Max(1, Screen.height));
             Tick(Time.time, mouse, Time.unscaledDeltaTime);
 
@@ -546,7 +589,7 @@ namespace Art.RiguliteArcher {
         }
 
         private bool Visible(Item it) =>
-            (it.Group == 0 || (it.Group == 1) != _settings) && (it.Shown == null || it.Shown());
+            (it.Group == 0 || it.Group == _screen) && (it.Shown == null || it.Shown());
 
         /// One frame of the menu: the flicker, the parallax, the layout. mouse: 0..1 across the screen.
         public void Tick(float time, Vector2 mouse, float dt) {

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0d0f0c; }
+    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; background: #0d0f0c; }
+    #loading {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 3vh; background: #0d0f0c url("bg.jpg") center / cover no-repeat; transition: opacity .5s;
+      font-family: system-ui, sans-serif; color: #f1e6c8;
+    }
+    #loading::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,.15), rgba(0,0,0,.65)); }
+    #loading > * { position: relative; }
+    #logo { width: min(56vw, 560px); max-height: 42vh; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(0,0,0,.6)); }
+    #bar { width: min(52vw, 420px); height: 12px; border-radius: 8px; background: rgba(0,0,0,.55); border: 1px solid rgba(241,230,200,.35); overflow: hidden; }
+    #fill { width: 0; height: 100%; background: linear-gradient(90deg, #d98b2b, #ffc867); transition: width .2s; }
+    #note { font-size: 14px; letter-spacing: 1px; text-shadow: 0 1px 4px #000; }
+    #error { display: none; max-width: 80vw; text-align: center; font-size: 14px; color: #ffb4a0; text-shadow: 0 1px 4px #000; }
+    #full {
+      position: fixed; right: 10px; top: 10px; z-index: 5; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(241,230,200,.4);
+      background: rgba(0,0,0,.45); color: #f1e6c8; font: 13px system-ui, sans-serif; cursor: pointer; display: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading">
+    <img id="logo" src="logo.png" alt="Project Wardens">
+    <div id="bar"><div id="fill"></div></div>
+    <div id="note">Завантаження…</div>
+    <div id="error"></div>
+  </div>
+  <button id="full" type="button">⛶ На весь екран</button>
+  <script>
+    // Telegram Mini App: the room code and who we are come from Telegram (see WardensWeb.jslib)
+    var tg = window.Telegram && window.Telegram.WebApp;
+    var params = new URLSearchParams(location.search);
+    window.wardensStartParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || params.get('startapp') || params.get('tgWebAppStartParam') || '';
+    window.wardensUser = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || null;
+    var fullBtn = document.getElementById('full');
+    function goFull() {
+      try {
+        if (tg && tg.requestFullscreen && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) tg.requestFullscreen();
+        else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+      } catch (e) { }
+    }
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+      if (tg.setHeaderColor) try { tg.setHeaderColor('#0d0f0c'); tg.setBackgroundColor('#0d0f0c'); } catch (e) { }
+      goFull();
+      if (tg.onEvent) tg.onEvent('fullscreenChanged', function () { fullBtn.style.display = tg.isFullscreen ? 'none' : ''; });
+    }
+    fullBtn.onclick = goFull;
+
+    var canvas = document.getElementById('unity-canvas');
+    canvas.addEventListener('pointerdown', function () { canvas.focus(); });   // keys go to the game after a click
+    var loading = document.getElementById('loading');
+    var fill = document.getElementById('fill');
+    var note = document.getElementById('note');
+    var buildUrl = 'Build';
+    var config = {
+      dataUrl: buildUrl + '/{{{ DATA_FILENAME }}}',
+      frameworkUrl: buildUrl + '/{{{ FRAMEWORK_FILENAME }}}',
+#if USE_THREADS
+      workerUrl: buildUrl + '/{{{ WORKER_FILENAME }}}',
+#endif
+#if USE_WASM
+      codeUrl: buildUrl + '/{{{ CODE_FILENAME }}}',
+#endif
+#if MEMORY_FILENAME
+      memoryUrl: buildUrl + '/{{{ MEMORY_FILENAME }}}',
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: buildUrl + '/{{{ SYMBOLS_FILENAME }}}',
+#endif
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5),
+    };
+    var script = document.createElement('script');
+    script.src = buildUrl + '/{{{ LOADER_FILENAME }}}';
+    script.onload = function () {
+      createUnityInstance(canvas, config, function (p) {
+        fill.style.width = Math.round(p * 100) + '%';
+        if (p >= 0.9) note.textContent = 'Розпалюємо вогнище…';
+      }).then(function (instance) {
+        window.unityInstance = instance;
+        loading.style.opacity = '0';
+        setTimeout(function () { loading.style.display = 'none'; }, 500);
+        if (tg && !tg.isFullscreen) fullBtn.style.display = '';
+        canvas.focus();
+      }).catch(function (message) {
+        var err = document.getElementById('error');
+        err.style.display = 'block';
+        err.textContent = 'Не вдалося запустити гру: ' + message;
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
