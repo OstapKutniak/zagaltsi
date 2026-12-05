@@ -49,6 +49,8 @@ namespace Art.RiguliteArcher {
         public enum NetRole { Local, LocalGuest, RemoteOnHost, RemoteOnGuest }
         public NetRole Net { get; set; }
         public int NetHealth { get; set; } = -1;
+        /// the health he gets up with next time (a friend's revive: ArcherRevive.Health); 0 = full
+        public int ReviveHealth { get; set; }
         /// RemoteOnHost: an enemy hit the guest's archer (damage, direction, heavy)
         public event System.Action<int, Vector3, bool> RemoteHurt;
 
@@ -115,13 +117,14 @@ namespace Art.RiguliteArcher {
                 return;
             }
             if (dead && _health > 0) {
-                _health = 0;   // killed with the K key
+                _health = 0;   // killed outside the health count (a test key, the network)
                 LastDamageTime = Time.unscaledTime;
             } else if (!dead && _health <= 0) {
-                // revived (K): full health, a second of grace
-                _health = _maxHealth;
+                // revived by a friend: a little health and a moment of grace
+                _health = ReviveHealth > 0 ? Mathf.Min(ReviveHealth, _maxHealth) : _maxHealth;
+                ReviveHealth = 0;
                 LastHealTime = Time.unscaledTime;
-                _invulnerableUntil = Time.time + 1f;
+                _invulnerableUntil = Time.time + 1.5f;
                 _proxy.Revive(transform.position, transform.rotation);
                 _lastProxyHealth = _proxy.Health;
             }

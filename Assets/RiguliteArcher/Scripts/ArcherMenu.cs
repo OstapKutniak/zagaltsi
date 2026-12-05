@@ -522,8 +522,24 @@ namespace Art.RiguliteArcher {
             Add("T_Menu_Box", Settings, 0.5f, boxX, boxY, 0.05f, ToggleFullScreen, 1);
             Item tick = Add("T_Menu_Tick", Settings, 0.5f, boxX + 0.004f, boxY + 0.004f, 0.05f, null, 2);
             tick.Shown = () => _full;
-            Add("T_Menu_Btn_Back", Settings, 0.5f, 0f, top - ph * 0.75f, 0.24f, () => _screen = Main, 1);
+            // GRAPHICS (menu_gfx.py wrote it at row 0.67) and below it LOW / MEDIUM / HIGH, the chosen one in full ink
+            float px = pw / 820f, gx = left + pw * 0.25f - 10f * px;   // the words' pictures have 10 px of margin
+            string[] names = { "Low", "Medium", "High" };
+            for (int i = 0; i < names.Length; i++) {
+                int level = i;
+                Texture2D t = Tex("T_Menu_Gfx_" + names[i]);
+                float w = (t != null ? t.width : 120f) * px;
+                Item opt = Add("T_Menu_Gfx_" + names[i], Settings, 0.5f, gx + w * 0.5f, top - ph * 0.745f, w, () => ArcherGraphics.Set(level), 1);
+                _gfx.Add(opt);
+                gx += w + 14f * px;
+            }
+            Add("T_Menu_Btn_Back", Settings, 0.5f, 0f, top - ph * 0.86f, 0.24f, () => _screen = Main, 1);
         }
+
+        private readonly List<Item> _gfx = new();
+
+        /// for the menu preview: the settings scroll instead of the main buttons
+        public void ShowSettings(bool on) => _screen = on ? Settings : Main;
 
         private readonly List<Item> _pips = new();
 
@@ -620,6 +636,7 @@ namespace Art.RiguliteArcher {
             const float depth = 0.6f;
             float perPixel = FrustumHeight(depth) / h;
             for (int i = 0; i < _pips.Count; i++) _pips[i].Alpha = i < _volume ? 1f : 0.22f;
+            for (int i = 0; i < _gfx.Count; i++) _gfx[i].Alpha = i == ArcherGraphics.Level ? 1f : 0.45f;
             foreach (Item it in _items) {
                 bool shown = Visible(it);
                 if (it.T.gameObject.activeSelf != shown) it.T.gameObject.SetActive(shown);

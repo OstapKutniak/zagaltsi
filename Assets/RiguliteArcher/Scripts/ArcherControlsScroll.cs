@@ -1,7 +1,7 @@
 using UnityEngine;
 
 namespace Art.RiguliteArcher {
-    /// The hint in the corner ("1 - Controls") and the scroll it opens: 1 unrolls a parchment with every hotkey,
+    /// The hint in the corner ("K - Controls") and the scroll it opens: K unrolls a parchment with every hotkey,
     /// and the game stands still while it is open (Time.timeScale = 0; everything here runs on unscaled time).
     /// Other scripts ask IsOpen before they read keys or the mouse.
     [DefaultExecutionOrder(-60)]
@@ -9,7 +9,7 @@ namespace Art.RiguliteArcher {
         /// True while the scroll is open: the game is paused and input belongs to the scroll.
         public static bool IsOpen { get; private set; }
 
-        [SerializeField] private KeyCode _key = KeyCode.Alpha1;
+        [SerializeField] private KeyCode _key = KeyCode.K;
         [SerializeField] private float _openTime = 0.5f;
         [SerializeField] private float _closeTime = 0.22f;
         [SerializeField] private float _scale = 1f;
@@ -29,18 +29,18 @@ namespace Art.RiguliteArcher {
             new("Dash", "L Shift"),
             new("Turn the camera", "Q", "E"),
             new("Zoom", "Wheel"),
-            new("Close the scroll", "1"),
+            new("Close the scroll", "K"),
         };
         private static readonly Row[] Right = {
             new("Shoot / cast", "LMB", "F"),
-            new("Next weapon (from level 1)", "R"),
+            new("Bow / crossbow / staff (from level 1)", "1", "2", "3"),
             new("Shockwave (staff)", "Z"),
             new("Rune blast (staff)", "X"),
             new("Cancel the aim", "RMB", "Esc"),
             new("Emote wheel", "G"),
+            new("Revive a fallen friend (next to him)", "R"),
         };
         private static readonly Row[] TestLeft = {
-            new("Fall / get up", "K"),
             new("Take a hit", "H"),
         };
         private static readonly Row[] TestRight = {
@@ -129,9 +129,9 @@ namespace Art.RiguliteArcher {
                 float o = Mathf.Max(1f, 1.5f * s);
                 _hint.normal.textColor = new Color(0f, 0f, 0f, 0.8f * hintAlpha);
                 for (int i = 0; i < 4; i++)
-                    GUI.Label(new Rect(r.x + (i < 2 ? -o : o), r.y + (i % 2 == 0 ? -o : o), r.width, r.height), "1 - Controls", _hint);
+                    GUI.Label(new Rect(r.x + (i < 2 ? -o : o), r.y + (i % 2 == 0 ? -o : o), r.width, r.height), "K - Controls", _hint);
                 _hint.normal.textColor = new Color(1f, 0.95f, 0.84f, hintAlpha);
-                GUI.Label(r, "1 - Controls", _hint);
+                GUI.Label(r, "K - Controls", _hint);
             }
             if (_unroll <= 0.001f) {
                 GUI.color = old;

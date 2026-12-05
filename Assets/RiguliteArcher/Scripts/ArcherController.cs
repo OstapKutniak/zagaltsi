@@ -3,14 +3,17 @@ using PackEnemy = RSG.Archer.Characters.ArcherEnemy;
 
 namespace Art.RiguliteArcher {
     /// Playground controller for the Rigulite Archer: WASD camera-relative run, F shoot, Space jump, Left Alt dodge roll,
-    /// Left Shift dash, K death / revive, H hit react, ` and 1/2/3 grades, R bow -> crossbow -> staff, G emote wheel
+    /// Left Shift dash, H hit react, 1 / 2 / 3 bow / crossbow / staff, G emote wheel
     /// (ArcherEmoteWheel; the weapon is put away while an emote plays). With the staff: Z shockwave, X rune blast
-    /// (ArcherStaffSkills: the key shows where it goes, a click casts it). The camera orbits on Q / E. Tab opens the scroll with all the keys (ArcherControlsScroll).
+    /// (ArcherStaffSkills: the key shows where it goes, a click casts it). The camera orbits on Q / E.
+    /// K opens the scroll with all the keys (ArcherControlsScroll), R revives a fallen friend (ArcherRevive).
     [RequireComponent(typeof(CharacterController))]
     public class ArcherController : MonoBehaviour {
         public struct InputFrame {
             public Vector2 Move;
             public bool Shoot, Roll, Dash, Jump, Death, Hit, Swap;
+            /// the weapon picked by its key: 1 bow, 2 crossbow, 3 staff (0 = none)
+            public int Pick;
             public int Grade;
             /// grade 0 (no hood, no scarf); separate because Grade == 0 means "no grade key"
             public bool Grade0;
@@ -48,8 +51,7 @@ namespace Art.RiguliteArcher {
             + "a crossbow bolt does this times the crossbow's factor")]
         [SerializeField] private int[] _arrowDamageByGrade = { 1, 1, 2, 3 };
 
-        [Header("Crossbow (R switches bow <-> crossbow; clips CBIdle, CBShoot, ...)")]
-        [SerializeField] private KeyCode _swapKey = KeyCode.R;
+        [Header("Crossbow (keys 1 / 2 / 3 pick the bow, the crossbow, the staff; clips CBIdle, CBShoot, ...)")]
         [SerializeField] private float _cbShootLength = 26f / 30f;
         [Tooltip("The crossbow is always loaded: no draw, the bolt leaves at the end of the lunge")]
         [SerializeField] private float _cbReleaseTime = 8f / 30f;
@@ -172,7 +174,7 @@ namespace Art.RiguliteArcher {
         private ArcherEmoteWheel _emotes;
         private string _emoteState;
         private float _emoteLength;
-        private bool _emoteLoop, _emoteMoveHeld;
+        private bool _emoteLoop, _emoteMoveHeld, _kneel;
         private ArcherStaffSkills _skills;
         private int _skill;              // 1 shockwave, 2 rune blast
         private Vector3 _skillAim;
@@ -216,6 +218,26 @@ namespace Art.RiguliteArcher {
         public event System.Action<string, float, bool> EmotePlayed;
         public bool IsDead => _state == State.Dead;
         public bool IsEmoting => _state == State.Emote;
+        /// kneeling by a fallen friend to bring him back (ArcherRevive): the Revive clip, the weapon put away
+        public bool IsKneeling => _state == State.Emote && _kneel;
+        public const float KneelLength = 96f / 30f;
+
+        /// down on one knee for the revive (from standing or running on the ground); false if he can't now
+        public bool Kneel() {
+            if (IsKneeling) return true;
+            if (_state != State.Move) return false;
+            _kneel = true;
+            _emoteState = _animator.HasState(0, Animator.StringToHash("Revive")) ? "Revive" : "Idle";
+            _emoteLength = KneelLength;
+            _emoteLoop = false;
+            Enter(State.Emote);
+            return true;
+        }
+
+        /// up from the knee (the revive was broken off, or the friend is up)
+        public void StopKneel() {
+            if (IsKneeling) Enter(State.Move);
+        }
         /// in the travelling part of the dodge roll (attacks pass through)
         public bool IsDodging => _state == State.Roll && _stateTime < _rollLength * _rollCancelAt;
         /// drawing the bow (arrow nocked, not released yet) and how far into the draw, 0..1
@@ -294,6 +316,7 @@ namespace Art.RiguliteArcher {
                 return false;
             if (_animator == null || !_animator.HasState(0, Animator.StringToHash(state)))
                 return false;
+            _kneel = false;
             _emoteState = state;
             _emoteLength = length;
             _emoteLoop = loop;
@@ -330,7 +353,7 @@ namespace Art.RiguliteArcher {
             ArcherAudio.Play("jump", transform.position, 0.8f, 0.85f);
         }
 
-        /// up again (a game on two: when the room is cleared)
+        /// up again (a friend revived him: ArcherRevive / ArcherNetGame)
         public void Revive() {
             if (_state != State.Dead) return;
             Enter(State.Move);
@@ -369,9 +392,11 @@ namespace Art.RiguliteArcher {
             f.Roll = Input.GetKeyDown(_rollKey);
             f.Dash = Input.GetKeyDown(_dashKey);
             f.Jump = Input.GetKeyDown(_jumpKey);
-            f.Death = Input.GetKeyDown(KeyCode.K);
+            // no key brings a fallen archer back: alone the run starts over, in a party a friend revives him (ArcherRevive)
             f.Hit = Input.GetKeyDown(KeyCode.H);
-            f.Swap = Input.GetKeyDown(_swapKey);
+            f.Pick = Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1) ? 1
+                : Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2) ? 2
+                : Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3) ? 3 : 0;
             // no grade keys: the outfit grade is the level (ArcherProgress); Grade / Grade0 stay for InputOverride
             return f;
         }
@@ -396,6 +421,8 @@ namespace Art.RiguliteArcher {
             // weapon switch: on the ground, between actions (the carry clips differ from the first frame)
             if (inp.Swap && _state == State.Move)
                 NextWeapon();
+            if (inp.Pick > 0 && _state == State.Move)
+                PickWeapon(inp.Pick - 1, false);
 
             if (inp.Death) {
                 if (_state == State.Dead) {
@@ -572,32 +599,31 @@ namespace Art.RiguliteArcher {
             }
         }
 
-        /// R: bow -> crossbow -> staff -> bow, skipping a weapon the model or the animator doesn't have yet
-        /// the other player's archer holds what he holds (a swap can be missed on the way)
+        /// the other player's archer holds what he holds (his own game decided it: no level check here)
         public void NetWeapon(int weapon) {
-            for (int i = 0; i < 2 && Weapon != weapon && _state == State.Move; i++) {
-                int before = Weapon;
-                NextWeapon();
-                if (Weapon == before) break;
-            }
+            if (_state == State.Move || _state == State.Emote) PickWeapon(weapon, true);
         }
 
+        /// Swap (the other player's copy when the weapon is out of step): bow -> crossbow -> staff -> bow,
+        /// skipping a weapon the model or the animator doesn't have yet
         private void NextWeapon() {
-            if (_progress != null && !_progress.WeaponsUnlocked) {
+            int current = Weapon;
+            for (int i = 1; i <= 2; i++)
+                if (HasWeapon((current + i) % 3)) { PickWeapon((current + i) % 3, false); return; }
+        }
+
+        private bool HasWeapon(int w) => w == 0
+            || (w == 1 && _crossbow != null && _crossbow.Available)
+            || (w == 2 && _staff != null && _staff.Available && _animator.HasState(0, Animator.StringToHash("STIdle")));
+
+        /// keys 1 / 2 / 3: the bow, the crossbow, the staff (from level 1; before that only the bow)
+        private void PickWeapon(int next, bool any) {
+            if (next == Weapon || !HasWeapon(next))
+                return;
+            if (!any && next != 0 && _progress != null && !_progress.WeaponsUnlocked) {
                 ArcherAudio.Play("deny");
                 return;   // level 0: only the bow
             }
-            int current = _staffMode ? 2 : _crossbowMode ? 1 : 0;
-            int next = current;
-            for (int i = 1; i <= 2 && next == current; i++) {
-                int w = (current + i) % 3;
-                bool have = w == 0
-                    || (w == 1 && _crossbow != null && _crossbow.Available)
-                    || (w == 2 && _staff != null && _staff.Available && _animator.HasState(0, Animator.StringToHash("STIdle")));
-                if (have) next = w;
-            }
-            if (next == current)
-                return;
             _shootQueued = false;
             _crossbowMode = next == 1;
             _staffMode = next == 2;
@@ -611,6 +637,7 @@ namespace Art.RiguliteArcher {
                 _staffMode = _staff.Equipped;
             }
             _anim = null;   // the Move branch cross-fades into the other weapon's Idle / Run
+            if (_state == State.Emote) StowWeapon(true);   // a weapon picked while kneeling stays put away
             ArcherAudio.Play("swap", transform.position, 1f, _staffMode ? 1.12f : _crossbowMode ? 0.88f : 1f);
         }
 
@@ -871,6 +898,7 @@ namespace Art.RiguliteArcher {
             if (_state == State.Dead && s != State.Dead)
                 RestoreBow();
             if (_state == State.Emote && s != State.Emote) {
+                _kneel = false;
                 StowWeapon(false);   // back in hand (also before a death drops it)
                 ArcherAudio.Stop(_emoteVoice, 0.15f);
             }
@@ -919,7 +947,7 @@ namespace Art.RiguliteArcher {
                     _emoteMoveHeld = true;
                     _ungroundedTime = 0f;
                     Play(_emoteState, 0.14f, true);
-                    {
+                    if (!_kneel) {
                         // EmoteDance -> emote_dance; a looped emote has a looped sound of the clip's length
                         string sound = "emote_" + (_emoteState.StartsWith("Emote") ? _emoteState.Substring(5) : _emoteState).ToLowerInvariant();
                         ArcherAudio.Stop(_emoteVoice, 0.1f);

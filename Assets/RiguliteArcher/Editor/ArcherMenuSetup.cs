@@ -252,6 +252,7 @@ namespace Art.RiguliteArcher.Editor {
                 ("menu_a", 1.3f, new Vector2(0.5f, 0.5f), true, 1920, 1080),
                 ("menu_b", 3.1f, new Vector2(0.95f, 0.5f), false, 1920, 1080),
                 ("menu_wide", 2.2f, new Vector2(0.1f, 0.6f), true, 2560, 1080),
+                ("menu_settings", 1.0f, new Vector2(0.5f, 0.1f), false, 1920, 1080),
             };
             Camera cam = menu.View;
             foreach (var shot in shots) {
@@ -262,6 +263,7 @@ namespace Art.RiguliteArcher.Editor {
                 }
                 menu.ShowSecond(shot.second);
                 menu.ShowThird(shot.second);
+                menu.ShowSettings(shot.name == "menu_settings");
                 foreach (ArcherFoldArms fold in Object.FindObjectsByType<ArcherFoldArms>(FindObjectsSortMode.None)) fold.Apply(shot.time);
                 foreach (ParticleSystem ps in menu.GetComponentsInChildren<ParticleSystem>())
                     ps.Simulate(2f + shot.time, true, true);

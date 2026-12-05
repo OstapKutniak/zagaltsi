@@ -35,7 +35,19 @@ namespace Art.RiguliteArcher {
                 return Server;
             }
         }
-        public const string InviteLink = "https://t.me/Zagaltsi_Bot?start=room_";
+        /// the editor, or a build opened from this machine: the test keys work (N, M), the players' build has none
+        public static bool LocalBuild {
+            get {
+#if UNITY_EDITOR
+                return true;
+#else
+                if (Application.platform != RuntimePlatform.WebGLPlayer) return true;
+                string page = Application.absoluteURL ?? "";
+                return page.StartsWith("http://127.0.0.1") || page.StartsWith("http://localhost");
+#endif
+            }
+        }
+        public const string InviteLink ="https://t.me/Zagaltsi_Bot?start=room_";
         public const string GameScene = "Archer_Pack_Playground";
         public const string MenuScene = "Archer_Menu";
         public const int MaxPlayers = 3;
@@ -166,6 +178,13 @@ namespace Art.RiguliteArcher {
             Started = true;
             Send(new StartMsg { seed = Seed });
             SceneManager.LoadScene(GameScene);
+        }
+
+        /// the whole party fell (or the host plays alone): the host starts a new run for everyone, a new dungeon
+        public void Restart() {
+            if (_role != Role.Host) return;
+            Seed = Random.Range(1, int.MaxValue);
+            StartMatch();
         }
 
         public void Invite() {

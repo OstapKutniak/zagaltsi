@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using PackEnemy = RSG.Archer.Characters.ArcherEnemy;
 
 namespace Art.RiguliteArcher {
@@ -45,6 +46,7 @@ namespace Art.RiguliteArcher {
                 _combat = GetComponent<ArcherCombat>();
                 if (_combat == null) return;
             }
+            Defeat();
             if (_cam == null) _cam = Camera.main;
             float dt = Time.unscaledDeltaTime;
             if (_progress == null) _progress = GetComponent<ArcherProgress>();
@@ -131,10 +133,45 @@ namespace Art.RiguliteArcher {
             DrawHealth(s, now, max, health, frac, dead, sinceHit, vis);
 
             if (dead) {
-                Label(new Rect(vis.x, vis.y + vis.height * 0.36f, vis.width, 60f * s), "DEFEATED", _title, Mathf.RoundToInt(46 * s),
+                bool wiped = Wiped(out bool party);
+                string title = party && wiped ? "THE PARTY HAS FALLEN" : party ? "DOWN" : "DEFEATED";
+                string sub = !wiped ? "hold on: a friend can bring you back (R next to you)"
+                    : CanRestart ? "press Enter to start a new run" : "waiting for the host to start a new run";
+                Label(new Rect(vis.x, vis.y + vis.height * 0.36f, vis.width, 60f * s), title, _title, Mathf.RoundToInt(46 * s),
                     new Color(1f, 0.42f, 0.38f));
-                Label(new Rect(vis.x, vis.y + vis.height * 0.36f + 56f * s, vis.width, 30f * s), "press K to get back up", _small,
+                Label(new Rect(vis.x, vis.y + vis.height * 0.36f + 56f * s, vis.width, 30f * s), sub, _small,
                     Mathf.RoundToInt(18 * s), new Color(1f, 1f, 1f, 0.85f));
+            }
+        }
+
+        // ------------------------------------------------------------------ the end of a run
+        // Alone, a fall ends the run: Enter starts a new one. In a party a fallen archer waits for a friend's revive
+        // (ArcherRevive); when everyone is down the host's Enter starts a new run for the whole party.
+        private float _deadSince = -1f;
+
+        /// everyone is down (alone: he is); party = there are other players in the game
+        private static bool Wiped(out bool party) {
+            ArcherNetGame g = ArcherNetGame.Instance;
+            party = g != null && g.OthersHere > 0;
+            return !party || g.PartyDown;
+        }
+
+        /// alone, or the host of the party (a guest waits for the host; a guest left alone goes back to the menu)
+        private static bool CanRestart => !ArcherNet.InMatch || ArcherNet.IsHost || ArcherNetGame.Instance == null
+            || ArcherNetGame.Instance.OthersHere == 0;
+
+        private void Defeat() {
+            if (!_combat.IsDead) { _deadSince = -1f; return; }
+            if (_deadSince < 0f) _deadSince = Time.unscaledTime;
+            if (Time.unscaledTime - _deadSince < 1.2f || ArcherControlsScroll.IsOpen) return;
+            if (!Input.GetKeyDown(KeyCode.Return) && !Input.GetKeyDown(KeyCode.KeypadEnter)) return;
+            if (!Wiped(out _) || !CanRestart) return;
+            if (!ArcherNet.InMatch) SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            else if (ArcherNet.IsHost) ArcherNet.Instance.Restart();
+            else {
+                // a guest whose party is gone: back to the fire
+                ArcherNet.Instance.Leave();
+                SceneManager.LoadScene(ArcherNet.MenuScene);
             }
         }
 

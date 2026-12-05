@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 using PackEnemy = RSG.Archer.Characters.ArcherEnemy;
@@ -259,6 +260,8 @@ namespace Art.RiguliteArcher {
 
             StartCoroutine(Prepare(first, true));
             FitGround();
+            // every shader compiled now, not when its first thing shows up later (the stalls at the gates)
+            ArcherPrewarm.Run(gameObject, Camera.main);
         }
 
         private void AddMaterials(Material[] mats) {
@@ -315,7 +318,7 @@ namespace Art.RiguliteArcher {
             room.Root.position = room.Origin;
             int n = 0;
             foreach (Piece p in plan.Pieces) {
-                Place(room, p);
+                using (ArcherPerf.Scope("Room build")) Place(room, p);
                 if (++n % perFrame == 0) {
                     yield return null;
                     if (room.Root == null) yield break;   // the room was dropped meanwhile
@@ -508,12 +511,26 @@ namespace Art.RiguliteArcher {
 
         // ------------------------------------------------------------------ the run
         private void Update() {
+            using (ArcherPerf.Scope("Dungeon")) Tick();
+        }
+
+        private void Tick() {
             if (!_ready) { Setup(); return; }
             if (_failed || _current == null)
                 return;
             float dt = Time.deltaTime;
             Vector3 me = transform.position;
             Room cur = _current;
+            // test keys, only in the editor and in a build opened from this machine, never in the guest's game:
+            // N every enemy of the room falls, M steps through the open gate (into the gateway, then into the next room)
+            if (ArcherNet.LocalBuild && !ArcherNet.Cosmetic && !ArcherControlsScroll.IsOpen) {
+                if (Input.GetKeyDown(KeyCode.N))
+                    foreach (PackEnemy e in PackEnemy.All.ToArray())
+                        if (e != null && !e.Dead) e.TakeHit(100000, Vector3.forward);
+                Room after = After(cur);
+                if (Input.GetKeyDown(KeyCode.M) && cur.Cleared && after != null && after.Built)
+                    Teleport(cur.Revealed ? after.EntryPoint + Vector3.forward * 2.2f : cur.ExitPoint + Vector3.forward * 0.3f);
+            }
 
             if (cur.WaveAt > 0f && Time.time >= cur.WaveAt) {
                 cur.WaveAt = -1f;
@@ -523,7 +540,6 @@ namespace Art.RiguliteArcher {
             if (clear && !cur.Cleared) {
                 cur.Cleared = true;
                 if (ArcherNet.InMatch && !ArcherNet.Cosmetic) RoomCleared?.Invoke(cur.Plan.Index);
-                if (ArcherNet.InMatch) ReviveArchers();
                 if (cur.ExitBlock != null) cur.ExitBlock.SetActive(false);
                 cur.Exit?.Open();
                 ArcherAudio.Play("gate_open", 0.9f);
@@ -579,9 +595,12 @@ namespace Art.RiguliteArcher {
                 if (_flashes[i].Tick(dt)) _flashes.RemoveAt(i);
         }
 
-        /// on two a fallen archer gets up when the room is cleared
-        private void ReviveArchers() {
-            if (_ctrl != null && _ctrl.IsDead) _ctrl.Revive();
+        private void Teleport(Vector3 to) {
+            var cc = GetComponent<CharacterController>();
+            if (cc != null) cc.enabled = false;
+            transform.position = to + Vector3.up * 0.05f;
+            if (cc != null) cc.enabled = true;
+            Physics.SyncTransforms();
         }
 
         private void Drop(Room room) {
@@ -604,7 +623,8 @@ namespace Art.RiguliteArcher {
                         turrets++;
                     }
                     float health = 1f + Mathf.Max(0f, _healthGrowth) * Mathf.Max(0, room.Plan.Index - _healthGrowthFromRoom + 1);
-                    PackEnemy e = _spawner.SpawnAt(kind, point, health);
+                    PackEnemy e;
+                    using (ArcherPerf.Scope("Spawn " + kind)) e = _spawner.SpawnAt(kind, point, health);
                     if (e != null) room.Enemies.Add(e);
                 }
                 yield return new WaitForSeconds(0.12f);
@@ -871,7 +891,7 @@ namespace Art.RiguliteArcher {
                 _mat.SetFloat(AlphaId, d._fogAlpha * _in);
 
                 // flat layers one above another, bottom first: seen from above they blend in the right order
-                int layers = Mathf.Clamp(d._fogLayers, 1, 16);
+                int layers = Mathf.Clamp(ArcherGraphics.FogLayers(d._fogLayers), 1, 16);
                 var v = new Vector3[layers * 4];
                 var tri = new int[layers * 6];
                 for (int i = 0; i < layers; i++) {

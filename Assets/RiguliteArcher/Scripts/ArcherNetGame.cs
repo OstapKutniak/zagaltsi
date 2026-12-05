@@ -23,7 +23,9 @@ namespace Art.RiguliteArcher {
         private const float SendRate = 20f, EnemyRate = 10f;
 
         // ------------------------------------------------------------------ messages (the server adds "p": the sender)
-        [System.Serializable] private class Arch { public string t = "a"; public float x, y, z, r, mx, mz; public int f, hp, lv, w, d; }
+        [System.Serializable] private class Arch { public string t = "a"; public float x, y, z, r, mx, mz; public int f, hp, lv, w, d, rv; }
+        /// a friend revived him (ArcherRevive): "to" gets up with ArcherRevive.Health
+        [System.Serializable] private class Rv { public string t = "rv"; public int to; }
         [System.Serializable] private class Skill { public string t = "sk"; public int k; public float x, y, z; }
         [System.Serializable] private class Emote { public string t = "em"; public string s; public float l; public bool lp; }
         [System.Serializable] private class Dmg { public string t = "dmg"; public int to, n; public float x, z; public bool h; }
@@ -43,6 +45,7 @@ namespace Art.RiguliteArcher {
         private ArcherProgress _localProgress;
         private ArcherEnemySpawner _spawner;
         private ArcherDungeon _dungeon;
+        private ArcherRevive _localRevive;
         private bool _paletteSet;
         private float _sendAt, _enemyAt;
         private int _flags;
@@ -59,6 +62,8 @@ namespace Art.RiguliteArcher {
             public float Yaw, HeardAt;
             public int Flags, Hp = -1, Level, Weapon;
             public bool Dead;
+            public int Reviving = -1;          // whom he is reviving (a slot), -1 nobody
+            public ArcherRevive Revive;
             public float WeaponWrongAt = -1f;
         }
         private readonly SortedDictionary<int, Remote> _remotes = new();
@@ -101,6 +106,8 @@ namespace Art.RiguliteArcher {
             _net.Received += OnMessage;
             _local.SkillCast += OnSkillCast;
             _local.EmotePlayed += OnEmote;
+            _localRevive = _local.GetComponent<ArcherRevive>();
+            if (_localRevive == null) _localRevive = _local.gameObject.AddComponent<ArcherRevive>();
             if (ArcherNet.IsHost) {
                 ArcherEnemySpawner.Spawned += OnSpawned;
                 ArcherPoisonGlob.Launched += OnGlob;
@@ -142,6 +149,7 @@ namespace Art.RiguliteArcher {
             if (ArcherNet.IsHost) r.Combat.RemoteHurt += (damage, dir, heavy) =>
                 _net.Send(new Dmg { to = slot, n = damage, x = dir.x, z = dir.z, h = heavy });
             r.Progress = go.AddComponent<ArcherProgress>();
+            r.Revive = go.AddComponent<ArcherRevive>();
             ArcherDungeon.OtherArchers.Add(go.transform);
             _remotes[slot] = r;
             return r;
@@ -149,6 +157,10 @@ namespace Art.RiguliteArcher {
 
         // ------------------------------------------------------------------ every frame
         private void LateUpdate() {
+            using (ArcherPerf.Scope("Net")) Tick();
+        }
+
+        private void Tick() {
             if (_local == null) return;
             float dt = Time.deltaTime;
             Setup();
@@ -203,6 +215,7 @@ namespace Art.RiguliteArcher {
                 hp = _localCombat != null ? _localCombat.Health : -1,
                 lv = _localProgress != null ? _localProgress.Level : 0,
                 w = _local.Weapon, d = _local.IsDead ? 1 : 0,
+                rv = _localRevive != null && _localRevive.Busy ? _localRevive.TargetSlot + 1 : 0,
             });
             _flags = 0;
         }
@@ -226,6 +239,18 @@ namespace Art.RiguliteArcher {
                 // dead or up as he is
                 if (r.Dead && !ctrl.IsDead) ctrl.Kill();
                 else if (!r.Dead && ctrl.IsDead) frame.Death = true;   // the Death press brings him back
+                // on one knee by a fallen friend as long as he says so
+                Transform friend = r.Reviving >= 0 ? ArcherOf(r.Reviving) : null;
+                if (friend != null && !ctrl.IsDead) {
+                    // a new revive (not the end of the one shown: his clip may end a moment before the word comes)
+                    if (!ctrl.IsKneeling && ctrl.Grounded && r.Revive != null && r.Revive.TargetSlot != r.Reviving) {
+                        Vector3 to = friend.position - ctrl.transform.position;
+                        to.y = 0f;
+                        if (to.sqrMagnitude > 1e-4f) { r.Yaw = Quaternion.LookRotation(to).eulerAngles.y; ctrl.transform.rotation = Quaternion.Euler(0f, r.Yaw, 0f); }
+                        ctrl.Kneel();
+                    }
+                } else if (ctrl.IsKneeling && !ctrl.IsDead) ctrl.StopKneel();
+                if (r.Revive != null) r.Revive.SetRemote(friend != null ? r.Reviving : -1, friend);
             }
             ctrl.InputOverride = frame;
             if (!r.Heard) return;
@@ -343,6 +368,7 @@ namespace Art.RiguliteArcher {
                     r.Level = m.lv;
                     r.Weapon = m.w;
                     r.Dead = m.d != 0;
+                    r.Reviving = m.rv - 1;
                     r.HeardAt = now;
                     r.Heard = true;
                     break;
@@ -360,6 +386,13 @@ namespace Art.RiguliteArcher {
                     if (r == null || r.Ctrl == null) break;
                     var m = JsonUtility.FromJson<Emote>(json);
                     r.Ctrl.PlayEmote(m.s, m.l, m.lp);
+                    break;
+                }
+                case "rv": {
+                    var m = JsonUtility.FromJson<Rv>(json);
+                    if (m.to != _net.Slot || _local == null || !_local.IsDead) break;
+                    if (_localCombat != null) _localCombat.ReviveHealth = ArcherRevive.Health;
+                    _local.Revive();
                     break;
                 }
                 case "dmg": {
@@ -492,6 +525,57 @@ namespace Art.RiguliteArcher {
             }
         }
 
+        // ------------------------------------------------------------------ the party, for the revive (ArcherRevive) and the HUD
+        /// the archer of a place in the party (this player's own or a copy); null if there is none
+        public Transform ArcherOf(int slot) {
+            if (slot == _net.Slot) return _local != null ? _local.transform : null;
+            return _remotes.TryGetValue(slot, out Remote r) && r.Ctrl != null ? r.Ctrl.transform : null;
+        }
+
+        /// is this player down (and still in the party)
+        public bool IsDown(int slot) {
+            if (slot == _net.Slot) return _local != null && _local.IsDead;
+            return _net.Peers.ContainsKey(slot) && _remotes.TryGetValue(slot, out Remote r) && r.Heard && r.Dead && r.Ctrl != null;
+        }
+
+        /// the nearest fallen friend within reach of a point
+        public bool NearestDowned(Vector3 from, float reach, out int slot, out Transform archer) {
+            slot = -1;
+            archer = null;
+            float best = reach;
+            foreach (Remote r in _remotes.Values) {
+                if (!IsDown(r.Slot)) continue;
+                Vector3 d = r.Ctrl.transform.position - from;
+                d.y = 0f;
+                if (d.magnitude > best) continue;
+                best = d.magnitude;
+                slot = r.Slot;
+                archer = r.Ctrl.transform;
+            }
+            return archer != null;
+        }
+
+        /// how many other players are still in the party
+        public int OthersHere {
+            get {
+                int n = 0;
+                foreach (int slot in _remotes.Keys) if (_net.Peers.ContainsKey(slot)) n++;
+                return n;
+            }
+        }
+
+        /// everyone still in the party is down (this player too)
+        public bool PartyDown {
+            get {
+                if (_local == null || !_local.IsDead) return false;
+                foreach (Remote r in _remotes.Values)
+                    if (_net.Peers.ContainsKey(r.Slot) && !(r.Heard && r.Dead)) return false;
+                return true;
+            }
+        }
+
+        public void SendRevive(int slot) => _net.Send(new Rv { to = slot });
+
         // ------------------------------------------------------------------ the other players' names over their heads
         private static readonly Color[] TagColors = { new(0.6f, 1f, 0.95f), new(0.85f, 0.7f, 1f), new(1f, 0.7f, 0.88f) };
         private GUIStyle _tag;
@@ -506,6 +590,11 @@ namespace Art.RiguliteArcher {
                 if (sp.z <= 0f) continue;
                 string name = _net.NameOf(rem.Slot);
                 if (!_net.Peers.ContainsKey(rem.Slot)) name += " (left)";
+                else if (IsDown(rem.Slot) && _local != null && !_local.IsDead) {
+                    Vector3 d = rem.Ctrl.transform.position - _local.transform.position;
+                    d.y = 0f;
+                    name += d.magnitude <= ArcherRevive.Reach ? "  -  R: revive" : "  (down)";
+                }
                 var r = new Rect(sp.x - 150f * s, Screen.height - sp.y - 14f * s, 300f * s, 28f * s);
                 _tag.normal.textColor = new Color(0f, 0f, 0f, 0.6f);
                 GUI.Label(new Rect(r.x + 1.5f * s, r.y + 1.5f * s, r.width, r.height), name, _tag);
