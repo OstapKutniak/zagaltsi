@@ -21,6 +21,10 @@ namespace Art.RiguliteArcher {
         private const string PrefabDir = "Assets/RetroStyleGames/RogueliteArcherKit/URP/Prefabs/";
         private const string MaterialDir = "Assets/RetroStyleGames/RogueliteArcherKit/URP/Materials/";
         private const string ArenaPrefix = "P_RSG_Archer_Arena_";
+        private const string TrapDir = "Assets/RiguliteArcher/Traps/";
+        private const int MaxHoles = 16;
+        private static readonly int HolesId = Shader.PropertyToID("_ArcherGroundHoles");
+        private static readonly int HoleCountId = Shader.PropertyToID("_ArcherGroundHoleCount");
         /// Unity's built-in "Ignore Raycast" layer: the invisible walls of a room stop whoever walks, and ArcherArrow lets
         /// its arrows, bolts and orbs fly through them (over the low walls, as before)
         public const int InvisibleLayer = 2;
@@ -78,6 +82,7 @@ namespace Art.RiguliteArcher {
             public readonly List<PackEnemy> Enemies = new();
             public int Wanted;
             public readonly List<Shaded> Shaded = new();   // its pieces while they stand darkened under the fog
+            public readonly List<Vector3> Pits = new();    // the middle of each pit (the ground under it is cut open)
 
             public Vector3 ExitPoint => Origin + new Vector3(Plan.ExitX + 1.5f, 0f, Plan.H - 0.25f);
             public Vector3 EntryPoint => Origin + new Vector3(Plan.EntryX + 1.5f, 0f, 0.25f);
@@ -116,6 +121,9 @@ namespace Art.RiguliteArcher {
         [System.NonSerialized] private Material _groundMat;
         [System.NonSerialized] private Shader _additive, _fogShader;
         [System.NonSerialized] private Texture2D _glowTex, _runeRingTex, _veilTex, _ringTex;
+        [System.NonSerialized] private Material _trapMat;
+        [System.NonSerialized] private readonly Dictionary<string, Mesh> _trapMeshes = new();
+        [System.NonSerialized] private readonly Vector4[] _holes = new Vector4[MaxHoles];
         [System.NonSerialized] private readonly List<Flash> _flashes = new();
         [System.NonSerialized] private string _banner, _bannerSub;
         [System.NonSerialized] private float _bannerAt = -100f;
@@ -184,8 +192,20 @@ namespace Art.RiguliteArcher {
             if (ground != null && ground.TryGetComponent(out MeshRenderer gmr)) {
                 _ground = ground.transform;
                 _groundMat = gmr.material;   // our own copy: its bounds follow the rooms
+                // the same ground, cut open under the pits (the pit goes deeper than the ground lies)
+                Shader holes = _kit != null && _kit.groundWithHoles != null ? _kit.groundWithHoles : Shader.Find("RiguliteArcher/Ground With Holes");
+                if (holes != null && holes.isSupported) _groundMat.shader = holes;
             }
             BuildTextures();
+            ArcherTrapTarget.Archer = _ctrl;
+            ArcherTrapTarget.Additive = _additive;
+            ArcherTrapTarget.GlowTex = _glowTex;
+            ArcherTrapTarget.RingTex = _ringTex;
+            ArcherTrapTarget.TrailTex = Resources.Load<Texture2D>("ArcherVfx/T_ArcherTrail");
+            _trapMat = _kit != null ? _kit.trapMaterial : null;
+#if UNITY_EDITOR
+            if (_trapMat == null) _trapMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(TrapDir + "M_RiguliteTrap.mat");
+#endif
 
             // What stands under the fog is darkened towards the ground around the rooms. It is done by the pieces' own
             // colour (a multiplier), so it is worked out for the kit's light stone: stone x tint = stone moved towards the ground.
@@ -208,6 +228,7 @@ namespace Art.RiguliteArcher {
             while (build.MoveNext()) { }
             Physics.SyncTransforms();
             _current = first;
+            ArcherTrap.ActiveRoom = first.Root;
             first.WaveAt = Time.time + _firstWaveDelay;
             Banner("Room 1", "Clear the room to open the gate");
 
@@ -313,7 +334,47 @@ namespace Art.RiguliteArcher {
 
         private static readonly List<Renderer> s_renderers = new();
 
+        private Mesh TrapMesh(string part) {
+            if (_trapMeshes.TryGetValue(part, out Mesh m))
+                return m;
+            m = _kit != null ? _kit.TrapMesh(part) : null;
+#if UNITY_EDITOR
+            if (m == null) m = UnityEditor.AssetDatabase.LoadAssetAtPath<Mesh>(TrapDir + "Models/SM_RiguliteTrap_" + part + ".fbx");
+#endif
+            _trapMeshes[part] = m;
+            return m;
+        }
+
+        private void PlaceTrap(Room room, Piece p) {
+            if (_trapMat == null || !System.Enum.TryParse(p.Key.Substring(5), out ArcherTrap.Kind kind))
+                return;
+            Vector3 at = room.Origin + new Vector3(p.X, p.Y, p.Z);
+            ArcherTrap.Build(kind, room.Root, at, p.Yaw, TrapMesh, _trapMat, out List<Renderer> renderers);
+            if (kind == ArcherTrap.Kind.Pit) {
+                room.Pits.Add(at);
+                UpdateHoles();
+            }
+            if (room.Fog != null && _fogShade > 0f)
+                foreach (Renderer r in renderers) {
+                    var shaded = new Shaded { R = r, Center = r.bounds.center };
+                    room.Shaded.Add(shaded);
+                    Tint(shaded);
+                }
+        }
+
+        /// the ground is cut open under every pit of the rooms that stand (a global array: the ground shader reads it)
+        private void UpdateHoles() {
+            int n = 0;
+            foreach (Room r in _rooms)
+                foreach (Vector3 c in r.Pits)
+                    if (n < MaxHoles) _holes[n++] = new Vector4(c.x - 0.5f, c.z - 0.5f, c.x + 0.5f, c.z + 0.5f);
+            for (int i = n; i < MaxHoles; i++) _holes[i] = Vector4.zero;
+            Shader.SetGlobalVectorArray(HolesId, _holes);
+            Shader.SetGlobalFloat(HoleCountId, n);
+        }
+
         private void Place(Room room, Piece p) {
+            if (p.Kind == Kind.Trap) { PlaceTrap(room, p); return; }
             GameObject prefab = Module(p.Key);
             if (prefab == null)
                 return;
@@ -457,6 +518,7 @@ namespace Art.RiguliteArcher {
             if (cur.Revealed && next != null && me.z > next.Origin.z + 1.3f) {
                 // inside the new room: the way back closes, its enemies come
                 _current = next;
+                ArcherTrap.ActiveRoom = next.Root;
                 if (next.EntryBlock != null) next.EntryBlock.SetActive(true);
                 next.Entry?.Seal();
                 ArcherAudio.Play("gate_seal");
@@ -467,6 +529,7 @@ namespace Art.RiguliteArcher {
                     Drop(_rooms[0]);
                     _rooms.RemoveAt(0);
                 }
+                UpdateHoles();
                 FitGround();
             }
 

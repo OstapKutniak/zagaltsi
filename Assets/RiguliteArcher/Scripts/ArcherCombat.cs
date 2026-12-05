@@ -123,6 +123,19 @@ namespace Art.RiguliteArcher {
             }
         }
 
+        /// A trap hurts the archer (ArcherTrap): spikes and the pit whatever he does, a turret bolt or the pendulum
+        /// unless he rolls through. Shares the grace time after a hit with the enemies. True if it hurt.
+        public bool TrapHit(int damage, Vector3 from, bool heavy, bool dodgeable) {
+            if (!_ready || _ctrl == null || _ctrl.IsDead || Time.time < _invulnerableUntil || (dodgeable && _rollDodges && _ctrl.IsDodging))
+                return false;
+            _health = Mathf.Max(0, _health - damage);
+            _invulnerableUntil = Time.time + _hitInvulnerability;
+            LastDamageTime = Time.unscaledTime;
+            if (_health <= 0) _ctrl.Kill();
+            else _ctrl.TakeHit(transform.position - from, heavy);
+            return true;
+        }
+
         private void ApplyDamage(int damage) {
             if (Time.time < _invulnerableUntil || (_rollDodges && _ctrl.IsDodging))
                 return;

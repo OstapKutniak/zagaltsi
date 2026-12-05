@@ -15,7 +15,7 @@ namespace Art.RiguliteArcher {
         public const float GateWidth = 3f;      // pillar 0.5 + arch 2 + pillar 0.5
         public const int BridgeLength = 2;      // metres between two rooms
 
-        public enum Kind : byte { Floor, Wall, Cover, Gate, Decor, Bridge }
+        public enum Kind : byte { Floor, Wall, Cover, Gate, Decor, Bridge, Trap }
 
         public struct Piece {
             public string Key;       // module name without "P_RSG_Archer_"
@@ -24,6 +24,9 @@ namespace Art.RiguliteArcher {
             public float Yaw;
             public bool Alt;         // a floor tile in the alternative material
         }
+
+        /// trap pieces: Key = "Trap_" + one of these, X / Z = the middle of the trap (ArcherTrap.Kind by name)
+        public static readonly string[] TrapKinds = { "Spikes", "Pit", "Turret", "Pendulum" };
 
         public int Index;            // 1 = the start room
         public int Seed;
@@ -36,6 +39,7 @@ namespace Art.RiguliteArcher {
         public readonly List<float[]> Spawns = new List<float[]>();   // {x, z}: free reachable spots for enemies, shuffled
         public bool[,] Blocked;      // half-metre cells [x, z]
         public bool[,] Reach;        // cells a body can stand on, reachable from the way in
+        public bool[,] Hazard;       // cells of traps (spikes, a pit, the swing of a pendulum): no enemy appears there
 
         private bool[,] _keep;       // nothing is built here (in front of the gates, around the start)
         private int _cw, _ch;
@@ -125,6 +129,7 @@ namespace Art.RiguliteArcher {
             _ch = H * 2;
             Blocked = new bool[_cw, _ch];
             _keep = new bool[_cw, _ch];
+            Hazard = new bool[_cw, _ch];
             ExitX = Int(2, W - 4);                           // whole metres: tile seams of two rooms line up
             EntryX = Index == 1 ? -1f : Int(2, W - 4);
             StartX = Index == 1 ? W * 0.5f : EntryX + 1.5f;
@@ -161,6 +166,7 @@ namespace Art.RiguliteArcher {
                 Walkable(Blocked, out Reach, out _);
             }
 
+            Traps();
             Decor();
             Walkable(Blocked, out Reach, out _);
             FindSpawns();
@@ -374,6 +380,86 @@ namespace Art.RiguliteArcher {
             return reach[ex, ez];
         }
 
+        // ------------------------------------------------------------------ traps
+        /// Room 1: a pendulum and spikes; room 2: a turret, a pit and one more; then 2-4 of any kind.
+        /// Each goes only where the way from the gate in to the gate out stays open.
+        private void Traps() {
+            var kinds = new List<string>();
+            if (Index == 1) { kinds.Add("Pendulum"); kinds.Add("Spikes"); }
+            else if (Index == 2) { kinds.Add("Turret"); kinds.Add("Pit"); kinds.Add(R < 0.5 ? "Spikes" : "Pendulum"); }
+            else for (int i = 0, n = Math.Min(4, 2 + Index / 3); i < n; i++) kinds.Add(TrapKinds[Int(0, TrapKinds.Length)]);
+            foreach (string kind in kinds) {
+                bool placed = false;
+                for (int attempt = 0; attempt < 150 && !placed; attempt++)
+                    placed = TryTrap(kind);
+                // the first two rooms always get theirs: one more round with the space around it a bit tighter
+                for (int attempt = 0; attempt < 300 && !placed && Index <= 2; attempt++)
+                    placed = TryTrap(kind, true);
+            }
+        }
+
+        private bool TryTrap(string kind, bool tight = false) {
+            var blocked = (bool[,])Blocked.Clone();
+            float cx, cz, yaw = 0f;
+            float hx, hz;   // the area kept clear around it (half sizes)
+            switch (kind) {
+                case "Spikes":
+                case "Pit": {
+                    // in place of a floor tile (whole metres)
+                    int x = Int(1, W - 1), z = Int(2, H - 2);
+                    cx = x + 0.5f; cz = z + 0.5f; hx = hz = 0.5f;
+                    if (!Clear(cx, cz, 1f, 1f) || !Fits(Blocked, x, z, x + 1f, z + 1f, 0.5f)) return false;
+                    yaw = Int(0, 4) * 90f;
+                    if (kind == "Pit") Mark(blocked, x, z, x + 1f, z + 1f);
+                    break;
+                }
+                case "Turret": {
+                    float x = Snap(1.5 + R * (W - 3.5)), z = Snap(2.0 + R * (H - 4.5));
+                    cx = x + 0.25f; cz = z + 0.25f; hx = hz = 0.25f;
+                    if (!Clear(cx, cz, tight ? 1f : 1.5f, tight ? 1f : 1.5f) || !Fits(Blocked, x, z, x + 0.5f, z + 0.5f, tight ? 0f : 0.5f)) return false;
+                    Mark(blocked, x, z, x + 0.5f, z + 0.5f);
+                    break;
+                }
+                default: {   // Pendulum: 2 m frame; low enough to hit, the blade sweeps about 1 m to either side of it
+                    // (its pillars stand 1.2 m apart: too narrow for the half-metre walk grid, so they are not
+                    // marked blocked; they have colliders, and the area is kept clear and free of enemy spawns)
+                    bool alongZ = R < 0.5;
+                    yaw = alongZ ? 90f : 0f;
+                    float x = Snap(2.0 + R * (W - 4.0)), z = Snap(2.0 + R * (H - 4.0));
+                    cx = alongZ ? x + 0.25f : x; cz = alongZ ? z : z + 0.25f;
+                    hx = 1f; hz = 1f;
+                    float room = tight ? 2f : 2.5f;
+                    if (!Clear(cx, cz, room, room) || !Fits(Blocked, cx - hx, cz - hz, cx + hx, cz + hz, 0f)) return false;
+                    break;
+                }
+            }
+            if (!Walkable(blocked, out bool[,] reach, out double share) || share < (tight ? 0.5 : 0.55))
+                return false;
+            int cxCell = (int)Math.Floor(cx / Cell), czCell = (int)Math.Floor(cz / Cell);
+            if (cxCell < 0 || czCell < 0 || cxCell >= _cw || czCell >= _ch || !(reach[cxCell, czCell] || kind == "Pit" || kind == "Turret"))
+                return false;
+            Blocked = blocked;
+            Reach = reach;
+            Mark(_keep, cx - hx, cz - hz, cx + hx, cz + hz);
+            Mark(Hazard, cx - hx - 0.5f, cz - hz - 0.5f, cx + hx + 0.5f, cz + hz + 0.5f);
+            if (kind == "Spikes" || kind == "Pit") {
+                float fx = cx - 0.5f, fz = cz - 0.5f;
+                Pieces.RemoveAll(p => p.Kind == Kind.Floor && Math.Abs(p.X - fx) < 0.01f && Math.Abs(p.Z - fz) < 0.01f);
+            }
+            Pieces.Add(new Piece { Key = "Trap_" + kind, Kind = Kind.Trap, X = cx, Z = cz, Yaw = yaw });
+            return true;
+        }
+
+        /// nothing built and nothing kept clear in a w x d rectangle around (cx, cz), inside the room
+        private bool Clear(float cx, float cz, float w, float d) {
+            float x0 = cx - w * 0.5f, z0 = cz - d * 0.5f, x1 = cx + w * 0.5f, z1 = cz + d * 0.5f;
+            if (x0 < 0.5f || z0 < 0.5f || x1 > W - 0.5f || z1 > H - 0.5f) return false;
+            for (int z = Math.Max(0, C(z0)); z < Math.Min(_ch, C(z1)); z++)
+                for (int x = Math.Max(0, C(x0)); x < Math.Min(_cw, C(x1)); x++)
+                    if (_keep[x, z] || Hazard[x, z]) return false;
+            return true;
+        }
+
         // ------------------------------------------------------------------ decor
         private void Decor() {
             int want = 6 + Int(0, Math.Max(1, W * H / 14));
@@ -415,7 +501,7 @@ namespace Art.RiguliteArcher {
                 Spawns.Clear();
                 for (int z = 2; z < _ch - 2; z++)
                     for (int x = 2; x < _cw - 2; x++) {
-                        if (!Reach[x, z]) continue;
+                        if (!Reach[x, z] || Hazard[x, z]) continue;
                         bool clear = true;
                         for (int dz = -1; dz <= 1 && clear; dz++)
                             for (int dx = -1; dx <= 1 && clear; dx++)

@@ -11,6 +11,17 @@ namespace Art.RiguliteArcher {
         public PackEnemy gel, wisp;
         public PackEnemy bat;             // ours: P_RiguliteArcher_Bat (ArcherBatSetup builds it)
         public PackEnemy turret;          // ours: P_RiguliteArcher_Turret (ArcherPlantTurretSetup builds it)
+        public Mesh[] trapMeshes;         // SM_RiguliteTrap_<part> (ArcherTrapSetup fills these three)
+        public Material trapMaterial;
+        public Shader groundWithHoles;    // the ground under the rooms, cut open under the pits
+
+        public Mesh TrapMesh(string part) {
+            if (trapMeshes == null) return null;
+            string name = "SM_RiguliteTrap_" + part;
+            foreach (Mesh m in trapMeshes)
+                if (m != null && m.name == name) return m;
+            return null;
+        }
 
         public GameObject Module(string key) {
             if (modules == null) return null;

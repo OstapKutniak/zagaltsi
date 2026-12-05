@@ -137,6 +137,7 @@ namespace Art.RiguliteArcher {
         private float _landForce = 0.5f;     // 0 soft .. 1 hard, from the impact speed
         private bool _hasLandForce;
         private Vector3 _airVel;
+        private float _launchHold;
         private float _ungroundedTime;
 
         private ArcherBowString _bowString;
@@ -298,6 +299,18 @@ namespace Art.RiguliteArcher {
             _skillAim = point;
             Enter(State.Skill);
             return true;
+        }
+
+        /// Thrown into the air (the pit trap): he flies with this velocity, the stick takes over only once he is
+        /// on his way, so he leaves the pit even with no key held.
+        public void Launch(Vector3 velocity) {
+            if (_state == State.Dead)
+                return;
+            _vy = velocity.y;
+            _airVel = new Vector3(velocity.x, 0f, velocity.z);
+            _launchHold = 0.45f;
+            Enter(State.Air);
+            ArcherAudio.Play("jump", transform.position, 0.8f, 0.85f);
         }
 
         public void Kill() {
@@ -495,7 +508,8 @@ namespace Art.RiguliteArcher {
                     }
                     break;
                 case State.Air:
-                    _airVel = Vector3.Lerp(_airVel, dir * _airSpeed, 1f - Mathf.Exp(-_airControl * dt));
+                    if (_launchHold > 0f) _launchHold -= dt;   // thrown: no steering yet
+                    else _airVel = Vector3.Lerp(_airVel, dir * _airSpeed, 1f - Mathf.Exp(-_airControl * dt));
                     if (dir.sqrMagnitude > 0.01f) Face(dir, dt * 0.5f);
                     motion = _airVel;
                     _animator.SetFloat(JumpPhaseId, Mathf.Clamp01((_jumpSpeed - _vy) / (2f * _jumpSpeed)));
