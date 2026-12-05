@@ -249,6 +249,8 @@ namespace Art.RiguliteArcher {
                     continue;
                 if (Blocked(eye, p + Vector3.up * 0.4f))
                     continue;
+                if (OnTrap(p, r + 0.2f))
+                    continue;
                 bool crowded = false;
                 foreach (PackEnemy e in All)
                     if (e != null && e != this && !e.Dead && Flat(e.transform.position - p).magnitude < 1.1f) { crowded = true; break; }
@@ -258,6 +260,22 @@ namespace Art.RiguliteArcher {
                 return true;
             }
             spot = transform.position;
+            return false;
+        }
+
+        /// On or next to a trap: the spike plate and the pit's rim are floor to the physics (the sphere check passes over
+        /// them), and the pendulum's blade sweeps an open area between its pillars. Footprints as ArcherRoomPlan keeps them.
+        private static bool OnTrap(Vector3 p, float margin) {
+            foreach (ArcherTrap t in ArcherTrap.All) {
+                if (t == null) continue;
+                float half = t.Type switch {
+                    ArcherTrap.Kind.Spikes or ArcherTrap.Kind.Pit => 0.5f,
+                    ArcherTrap.Kind.Turret => 0.25f,
+                    _ => 1f,   // pendulum: the blade swings about a metre either side of the frame
+                };
+                Vector3 l = t.transform.InverseTransformPoint(p);
+                if (Mathf.Abs(l.x) < half + margin && Mathf.Abs(l.z) < half + margin) return true;
+            }
             return false;
         }
 
