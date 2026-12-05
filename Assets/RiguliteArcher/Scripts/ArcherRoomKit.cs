@@ -10,6 +10,7 @@ namespace Art.RiguliteArcher {
         public Material[] materials;      // M_RSG_Archer_<group>_URP and their _Contact_ twins
         public PackEnemy gel, wisp;
         public PackEnemy bat;             // ours: P_RiguliteArcher_Bat (ArcherBatSetup builds it)
+        public PackEnemy turret;          // ours: P_RiguliteArcher_Turret (ArcherPlantTurretSetup builds it)
 
         public GameObject Module(string key) {
             if (modules == null) return null;

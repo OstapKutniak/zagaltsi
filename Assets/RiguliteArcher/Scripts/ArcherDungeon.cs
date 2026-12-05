@@ -38,6 +38,10 @@ namespace Art.RiguliteArcher {
         [SerializeField, Range(0f, 1f)] private float _wispChance = 0.5f;
         [Tooltip("Chance that an enemy is a bat (fast, one hit); the rest are split by the chance above")]
         [SerializeField, Range(0f, 1f)] private float _batChance = 0.3f;
+        [Tooltip("Chance that an enemy is a plant turret (rooted, spits poison, digs in and comes up near the archer)")]
+        [SerializeField, Range(0f, 1f)] private float _turretChance = 0.2f;
+        [Tooltip("At most this many plant turrets in one room")]
+        [SerializeField] private int _turretsPerRoom = 2;
         [Tooltip("Enemies get tougher with depth: this much more health (0.25 = +25%) for every room,\n"
             + "counting from the room below (the rooms before it have the prefabs' own health)")]
         [SerializeField] private float _healthGrowth = 0.25f;
@@ -491,9 +495,14 @@ namespace Art.RiguliteArcher {
             if (_spawner == null) _spawner = GetComponent<ArcherEnemySpawner>();
             room.Wanted = Mathf.Max(1, _enemiesPerRoom * room.Plan.Index);
             List<Vector3> points = SpawnPoints(room, room.Wanted);
+            int turrets = 0;
             foreach (Vector3 point in points) {
                 if (_spawner != null) {
                     int kind = Random.value < _batChance ? 2 : Random.value < _wispChance ? 1 : 0;
+                    if (kind != 2 && turrets < _turretsPerRoom && Random.value < _turretChance) {
+                        kind = 3;
+                        turrets++;
+                    }
                     float health = 1f + Mathf.Max(0f, _healthGrowth) * Mathf.Max(0, room.Plan.Index - _healthGrowthFromRoom + 1);
                     PackEnemy e = _spawner.SpawnAt(kind, point, health);
                     if (e != null) room.Enemies.Add(e);

@@ -37,6 +37,7 @@ namespace Art.RiguliteArcher.Editor {
             var gel = AssetDatabase.LoadAssetAtPath<PackEnemy>(EnemyDir + "P_RSG_Archer_Gel.prefab");
             var wisp = AssetDatabase.LoadAssetAtPath<PackEnemy>(EnemyDir + "P_RSG_Archer_Wisp.prefab");
             var bat = AssetDatabase.LoadAssetAtPath<PackEnemy>(ArcherBatSetup.PrefabPath);
+            var turret = AssetDatabase.LoadAssetAtPath<PackEnemy>(ArcherPlantTurretSetup.PrefabPath);
             if (modules.Length == 0)
                 return;
 
@@ -47,16 +48,17 @@ namespace Art.RiguliteArcher.Editor {
                 kit = ScriptableObject.CreateInstance<ArcherRoomKit>();
                 AssetDatabase.CreateAsset(kit, KitPath);
             }
-            if (Same(kit.modules, modules) && Same(kit.materials, materials) && kit.gel == gel && kit.wisp == wisp && kit.bat == bat)
+            if (Same(kit.modules, modules) && Same(kit.materials, materials) && kit.gel == gel && kit.wisp == wisp && kit.bat == bat && kit.turret == turret)
                 return;
             kit.modules = modules;
             kit.materials = materials;
             kit.gel = gel;
             kit.wisp = wisp;
             kit.bat = bat;
+            kit.turret = turret;
             EditorUtility.SetDirty(kit);
             AssetDatabase.SaveAssetIfDirty(kit);
-            Debug.Log("[Archer] room kit: " + modules.Length + " modules, " + materials.Length + " materials, gel " + (gel != null) + ", wisp " + (wisp != null) + ", bat " + (bat != null));
+            Debug.Log("[Archer] room kit: " + modules.Length + " modules, " + materials.Length + " materials, gel " + (gel != null) + ", wisp " + (wisp != null) + ", bat " + (bat != null) + ", turret " + (turret != null));
         }
 
         private static List<T> Load<T>(string filter, string folder) where T : Object {

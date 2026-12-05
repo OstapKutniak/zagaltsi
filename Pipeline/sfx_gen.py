@@ -948,6 +948,88 @@ def campfire():
 
 save("campfire", dry(campfire()), 0.4, tail_fade=0.0005, loop=True)
 
+# ------------------------------------------------------------------ the plant turret
+# (made after everything else, so that every sound above comes out the same as before)
+# PlantTurret clips at 30 fps: Attack spits at f24 (0.8 s), Death hits the floor at f12-13 (0.42 s),
+# Burrow is 31 frames, Emerge 43 (the stump breaks out first, then the head screws itself out of it).
+def creak(d, f0, f1, rate=(35, 60), q=6.0):
+    """Wood / a thick stem twisting: a string of tiny clicks through a ringing band - a creak."""
+    clicks = crackle(d, rate[0], 300, 4000, 0.0008) + 0.6 * crackle(d, rate[1], 300, 4000, 0.0006)
+    return svf(clicks, glide(d, f0, f1, 1.0), q, 'bp')
+
+def soil(d, tau=0.08, bright=1800):
+    """Earth breaking: dull grit and a few small clods."""
+    grit = lp(bp(noise(d), 180, 2600), bright) * decay(d, tau, 0.006)
+    clods = crackle(d, 40, 250, 1500, 0.006) * decay(d, tau * 1.5, 0.004)
+    return add(grit, 0.8 * clods)
+
+def plant_charge():
+    # 0.8 s: it rears back and sucks the poison up its throat: a gurgle that rises and thickens, the leaves rustle
+    d = 0.8
+    k = np.linspace(0, 1, n_(d))
+    gurgle = bubbles(d, (14, 70), (260, 720), tau_scale=1.3)[:n_(d)] * (0.3 + 0.7 * k ** 1.3)
+    suck = svf(noise(d), glide(d, 500, 1700, 1.4), 4.0, 'bp') * curve(d, [(0, 0), (0.2, 0.25), (d - 0.04, 1), (d, 0)], 1.5)
+    throat = osc(glide(d, 95, 150, 1.3)) * (0.6 + 0.4 * np.sin(2 * np.pi * np.cumsum(glide(d, 9, 22)) / SR)) * k ** 1.5
+    leaves = rustle(0.35, 500, 3200, 0.06, 0.12)
+    return place((gurgle, 0, 0.75), (suck, 0, 0.4), (throat, 0, 0.35), (leaves, 0.02, 0.35), (creak(0.3, 700, 500), 0.05, 0.25))
+
+def plant_spit():
+    # "ptoo": lips letting go, a wet blob through the air
+    pop = add(bubble(0.07, 210, rise=-0.4, tau=0.02), 0.7 * burst(0.03, 900, 4200, 0.006, 0.0005))
+    wet = splash(0.12, 3000, 0.025)
+    fly = whoosh(0.22, 600, 2200, 900, q=1.2, attack=0.15)
+    gob = bubbles(0.12, (60, 20), (700, 1300))
+    return place((pop, 0, 1.0), (wet, 0.004, 0.55), (fly, 0.01, 0.4), (gob, 0.02, 0.35))
+
+def plant_splat():
+    # a big glob of poison comes down on the floor: a heavy wet slap, drops raining back, then it hisses and bubbles
+    # in its puddle for a while (the puddle lies ~2 s)
+    slap = add(thump(0.25, 140, 55, 0.05, drive=1.4), splash(0.3, 4200, 0.06), 0.9 * bubble(0.16, 120, rise=0.5, tau=0.045))
+    rain = bubbles(0.5, (70, 10), (900, 2200))
+    hiss = hp(noise(1.4), 2600) * curve(1.4, [(0, 0), (0.04, 1), (0.5, 0.45), (1.4, 0)], 1.4)
+    fizz = bubbles(1.6, (40, 8), (500, 1300), tau_scale=1.3)
+    return place((slap, 0, 1.0), (rain, 0.08, 0.5), (hiss, 0.03, 0.2), (fizz, 0.1, 0.45))
+
+def plant_hit():
+    # an arrow into a fleshy stem: a hollow thock, a squelch, the petals shiver
+    thock = add(thump(0.09, 260, 170, 0.018), 0.6 * burst(0.03, 700, 2600, 0.005, 0.0004))
+    squish = bubble(0.08, 240, rise=0.4, tau=0.02)
+    leaves = rustle(0.22, 600, 3400, 0.004, 0.06)
+    return place((thock, 0, 1.0), (squish, 0.006, 0.45), (leaves, 0.01, 0.5))
+
+def plant_die():
+    # the stem cracks, it keels over and slaps the floor at 0.42 s, the leaves settle
+    crack = add(creak(0.25, 900, 420, (80, 140), 5.0), 0.5 * burst(0.04, 600, 3000, 0.008, 0.0005))
+    fall = whoosh(0.3, 300, 1200, 500, q=0.9, attack=0.6)
+    slap = add(stomp(0.7), 0.6 * splash(0.15, 2200, 0.03))
+    settle = rustle(0.5, 500, 3000, 0.03, 0.15)
+    groan = osc(glide(0.45, 150, 85, 0.8)) * curve(0.45, [(0, 0), (0.05, 1), (0.45, 0)]) * (1 + 0.3 * osc(np.full(n_(0.45), 31.0)))
+    return place((crack, 0, 0.8), (groan, 0.02, 0.3), (fall, 0.12, 0.4), (slap, 0.42, 1.0), (settle, 0.46, 0.45))
+
+def plant_dig():
+    # it screws itself down into the floor: soil churning, the stem creaking round, a last gulp of earth
+    d = 1.0
+    churn = soil(d, 0.5) * curve(d, [(0, 0), (0.1, 1), (0.75, 0.8), (d, 0)])
+    twist = creak(0.7, 600, 380)
+    gulp = add(thump(0.15, 120, 60, 0.04), 0.6 * soil(0.15, 0.04))
+    return place((churn, 0, 0.8), (twist, 0.1, 0.45), (gulp, 0.85, 0.9))
+
+def plant_emerge():
+    # the floor breaks (the stump comes up), then the head screws itself out of the stump with a creak, and pops free
+    breakup = add(stomp(0.8), soil(0.35, 0.09, 2400))
+    clods = crackle(0.5, 30, 300, 1800, 0.008) * decay(0.5, 0.2, 0.01)
+    twist = creak(0.7, 380, 720)
+    pop = add(bubble(0.1, 300, rise=0.7, tau=0.025), 0.5 * rustle(0.3, 600, 3500, 0.005, 0.09))
+    return place((breakup, 0, 1.0), (clods, 0.03, 0.4), (twist, 0.3, 0.45), (pop, 0.95, 0.7))
+
+save("plant_charge", plant_charge(), 0.42)
+save("plant_spit", plant_spit(), 0.6)
+save("plant_splat", plant_splat(), 0.5)
+save("plant_hit", plant_hit(), 0.55)
+save("plant_die", plant_die(), 0.6)
+save("plant_dig", plant_dig(), 0.5)
+save("plant_emerge", plant_emerge(), 0.6)
+
 with open(os.path.join(OUT, "_levels.txt"), "w") as f:
     for name, d, peak, rms in levels:
         f.write("%-18s %5.2f s  peak %.2f  rms %.3f\n" % (name, d, peak, rms))

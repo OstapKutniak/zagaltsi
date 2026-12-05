@@ -18,11 +18,14 @@ namespace Art.RiguliteArcher {
         [SerializeField] private PackEnemy _wispPrefab;
         [Tooltip("Our own third enemy (P_RiguliteArcher_Bat)")]
         [SerializeField] private PackEnemy _batPrefab;
+        [Tooltip("Our fourth enemy (P_RiguliteArcher_Turret)")]
+        [SerializeField] private PackEnemy _turretPrefab;
         [Tooltip("Spawned enemies notice the archer from anywhere in the room and don't give up the chase")]
         [SerializeField] private float _huntRadius = 60f;
         [SerializeField] private Color _gelColor = new(0.3f, 1f, 0.72f);
         [SerializeField] private Color _wispColor = new(0.72f, 0.38f, 1f);
         [SerializeField] private Color _batColor = new(0.62f, 0.22f, 1f);
+        [SerializeField] private Color _turretColor = new(0.45f, 1f, 0.2f);
 
         [System.NonSerialized] private bool _warned;
         [System.NonSerialized] private Transform _nursery;
@@ -47,8 +50,13 @@ namespace Art.RiguliteArcher {
             return enemy;
         }
 
-        /// 0 - a Gel, 1 - a Wisp, 2 - a bat (a Wisp instead, if the bat hasn't been set up in this project).
+        /// 0 - a Gel, 1 - a Wisp, 2 - a bat, 3 - a plant turret (a Wisp instead, if ours hasn't been set up in this project).
         public PackEnemy SpawnAt(int kind, Vector3 point, float health = 1f) {
+            if (kind == 3) {
+                PackEnemy turret = SpawnTurret(point, health);
+                if (turret != null) return turret;
+                kind = 1;
+            }
             if (kind == 2) {
                 PackEnemy bat = SpawnBat(point, health);
                 if (bat != null) return bat;
@@ -108,6 +116,28 @@ namespace Art.RiguliteArcher {
             StartCoroutine(Flash(point, _batColor));
             ArcherAudio.Play("spawn", point, 0.9f, 1.45f);   // the bat makes its own sounds (ArcherBatEnemy)
             return enemy;
+        }
+
+        /// The plant comes up out of the floor by itself (PlantTurret_Emerge): no pop, only the ring of light.
+        private PackEnemy SpawnTurret(Vector3 point, float health) {
+            if (_turretPrefab == null) {
+                var kit = Resources.Load<ArcherRoomKit>("ArcherRoomKit");
+                if (kit != null) _turretPrefab = kit.turret;
+#if UNITY_EDITOR
+                if (_turretPrefab == null)
+                    _turretPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<PackEnemy>("Assets/RiguliteArcher/Prefabs/P_RiguliteArcher_Turret.prefab");
+#endif
+            }
+            if (_turretPrefab == null)
+                return null;
+            Vector3 look = transform.position - point;
+            look.y = 0f;
+            Quaternion rot = look.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(look, Vector3.up) : Quaternion.identity;
+            PackEnemy enemy = Make(_turretPrefab, point, rot, health);
+            enemy.aggroRadius = Mathf.Max(enemy.aggroRadius, _huntRadius);
+            enemy.Defeated += OnDefeated;
+            StartCoroutine(Flash(point, _turretColor));
+            return enemy;   // it makes its own sounds (ArcherPlantTurretEnemy)
         }
 
         private void OnDefeated(PackEnemy enemy) {
