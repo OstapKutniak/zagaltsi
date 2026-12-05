@@ -11,6 +11,10 @@ namespace Art.RiguliteArcher {
     /// At the start of a run (ArcherDungeon) every material that is loaded (the kit, the enemies, the archer, the
     /// effects), plus one material for every RiguliteArcher shader that only scripts use, is drawn with the game's own
     /// camera, its light and its shadows: a few per frame, first with the sun alone, then with a faint point light.
+    /// In a browser GPU instancing is switched off for every material: an instanced draw is a shader of its own, and
+    /// there it is even compiled anew for every size of batch (two pieces, a room's shadow pass of 256...), so the
+    /// rooms kept compiling on entering (measured in Chrome on D3D11: 0.5-1 s a program). The SRP batcher draws the
+    /// repeated pieces cheaply anyway, and in a browser the game is held back by pixels, not by the number of draws.
     /// The draws go under the floor in the camera's view (the floor hides them). Meanwhile the game stands still
     /// (time scale 0) under a "preparing" screen with a bar, so the wait reads as loading, not as a frozen game.
     public class ArcherPrewarm : MonoBehaviour {
@@ -42,6 +46,7 @@ namespace Art.RiguliteArcher {
             var used = new HashSet<Shader>();
             foreach (Material m in Resources.FindObjectsOfTypeAll<Material>()) {
                 if (m == null || m.shader == null || !Wanted(m.shader)) continue;
+                if (Application.platform == RuntimePlatform.WebGLPlayer) m.enableInstancing = false;
                 _mats.Add(m);
                 used.Add(m.shader);
             }

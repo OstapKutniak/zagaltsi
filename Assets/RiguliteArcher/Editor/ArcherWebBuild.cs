@@ -44,6 +44,10 @@ namespace Art.RiguliteArcher.Editor {
             PlayerSettings.WebGL.exceptionSupport = WebGLExceptionSupport.ExplicitlyThrownExceptionsOnly;
             PlayerSettings.WebGL.nameFilesAsHashes = false;
             PlayerSettings.runInBackground = true;   // the other player's game must not stop while this tab is hidden
+            // no Unity splash (optional for Personal since Unity 6): the page has its own loading screen, the splash
+            // only added seconds and a 2.7 MB logo texture to the download
+            PlayerSettings.SplashScreen.show = false;
+            PlayerSettings.SplashScreen.showUnityLogo = false;
 
             // empty the folder but keep it (a local test server may be standing in it)
             if (Directory.Exists(OutDir)) {

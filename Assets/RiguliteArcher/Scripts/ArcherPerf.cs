@@ -48,6 +48,7 @@ namespace Art.RiguliteArcher {
         private GUIStyle _style;
         private string _text = "";
         private float _textAt;
+        private static string s_gpu;
 
         public static void Add(string label, double ms) {
             s_now.TryGetValue(label, out double have);
@@ -62,6 +63,21 @@ namespace Art.RiguliteArcher {
             s_instance = go.AddComponent<ArcherPerf>();
             go.AddComponent<First>();
             go.AddComponent<LastFixed>();
+            // a local build with "shaderlog" in its address writes every shader variant sent to the graphics card
+            if (ArcherNet.LocalBuild && (Application.absoluteURL ?? "").Contains("shaderlog"))
+                UnityEngine.Rendering.GraphicsSettings.logWhenShaderIsCompiled = true;
+        }
+
+        /// the graphics card, short: "ANGLE (Intel, Intel(R) UHD Graphics (0x..) Direct3D11 ...)" -> "Intel(R) UHD Graphics"
+        private static string Gpu() {
+            string n = SystemInfo.graphicsDeviceName ?? "";
+            int comma = n.IndexOf(", ");
+            if (n.StartsWith("ANGLE (") && comma > 0) n = n.Substring(comma + 2);
+            foreach (string cut in new[] { " (0x", " Direct3D", " OpenGL", " Vulkan", ", " }) {
+                int i = n.IndexOf(cut);
+                if (i > 0) n = n.Substring(0, i);
+            }
+            return n;
         }
 
         private void LateUpdate() {
@@ -87,7 +103,7 @@ namespace Art.RiguliteArcher {
                 float sum = 0f, worst = 0f;
                 foreach (var f in _frames) { sum += f.ms; worst = Mathf.Max(worst, f.ms); }
                 float avg = sum / Mathf.Max(1, _frames.Count);
-                _text = $"{1000f / Mathf.Max(avg, 0.01f):0} fps   avg {avg:0.0} ms   worst {worst:0} ms   {Screen.width}x{Screen.height}   {ArcherGraphics.Name}";
+                _text = $"{1000f / Mathf.Max(avg, 0.01f):0} fps   avg {avg:0.0} ms   worst {worst:0} ms   {Screen.width}x{Screen.height}   {ArcherGraphics.Name}   {s_gpu ??= Gpu()}";
             }
         }
 
