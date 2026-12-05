@@ -37,6 +37,20 @@ jobs:
           # Telegram із кнопкою «Приєднатись». Це лише АДРЕСА (не ключ). Задається як
           # repo VARIABLE VITE_BOT_PROXY = https://horugva-bot.<акаунт>.workers.dev
           VITE_BOT_PROXY: ${{ vars.VITE_BOT_PROXY }}
+      # Project Wardens (Unity WebGL, гілка rigulite-archer): збірка не в git, а в релізі
+      # з тегом wardens-* (zip ~60 MB). Беремо найновіший і кладемо в dist/wardens → /zagaltsi/wardens/.
+      - name: Project Wardens build from the latest wardens-* release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt \
+                --jq '[.[] | select(.tagName | startswith("wardens-"))] | sort_by(.createdAt) | last | .tagName // ""')
+          if [ -z "$TAG" ]; then echo "no wardens-* release yet"; exit 0; fi
+          echo "Project Wardens: $TAG"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern wardens-webgl.zip --dir /tmp/wardens
+          mkdir -p dist/wardens
+          unzip -q -o /tmp/wardens/wardens-webgl.zip -d dist/wardens
+          ls -la dist/wardens
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

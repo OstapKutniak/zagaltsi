@@ -1,19 +1,27 @@
 # Конфіг автодеплою бот-воркера (GitHub Actions → cloudflare/wrangler-action).
-# Пуш у main зі зміною serverless/* → воркер horugva-bot оновлюється сам.
+# Пуш у main зі зміною serverless/* → воркер оновлюється сам.
 # УВАГА: plaintext-змінні воркера мусять бути оголошені ТУТ (wrangler deploy
 # замінює їх на ці значення). Секрети (BOT_TOKEN) wrangler НЕ чіпає — живуть у дашборді.
+# Ім'я воркера лишилось від «Хоругви»: з ним зв'язаний вебхук бота та адреса *.workers.dev.
 
 name = "horugva-bot"
 main = "telegram-bot.worker.js"
 account_id = "063b0830021bdfad979d2bef54f2edc5"
 compatibility_date = "2026-07-01"
 
-# Щогодинний cron: випадкові енкаунтери + нагадування про взяті квести (кожні N год).
+# Крони «Хоругви» (енкаунтери, нагадування про квести) вимкнено: Project Wardens їх не має.
 [triggers]
-crons = ["0 * * * *"]
+crons = []
 
 [vars]
 BOT_USERNAME = "Zagaltsi_Bot"
-APP_SHORT = "Horugva"
-FIREBASE_URL = "https://horugva-ff8bd-default-rtdb.europe-west1.firebasedatabase.app"
-GAME_URL = "https://ostapkutniak.github.io/zagaltsi/"
+GAME_URL = "https://ostapkutniak.github.io/zagaltsi/wardens/"
+
+# Кімнати гри до трьох гравців (WebSocket): по одному Durable Object на код кімнати.
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "WardensRoom"
+
+[[migrations]]
+tag = "wardens-v1"
+new_sqlite_classes = ["WardensRoom"]
