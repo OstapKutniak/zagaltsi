@@ -85,3 +85,15 @@ MonoBehaviour:
   bat: {fileID: 1300091526021731577, guid: 71d5bd3d6d8078245b277ea7176d2ec7, type: 3}
   turret: {fileID: 6714037155496372117, guid: a15e06dc19af1c247a5cd68d91c4209e, type: 3}
   beetle: {fileID: 7959902633948718737, guid: 180d989312ca5804cb8c93fe80d84402, type: 3}
+  trapMeshes:
+  - {fileID: 4253273210400038493, guid: df408f6a038143a9aa5dae90d4f99ba4, type: 3}
+  - {fileID: 5956229362712241786, guid: 3fdbf54e679341978e41f3873483c23a, type: 3}
+  - {fileID: -3000822013647828214, guid: 01de16a156394da9a1fba5e76c36ab64, type: 3}
+  - {fileID: -3379872814150486179, guid: b2e0d0660c864fcab1bbf3e017663c53, type: 3}
+  - {fileID: 991807758159998166, guid: a2c0a7fc225d4ab085e8989bd40e7028, type: 3}
+  - {fileID: -2600128667180970327, guid: b44607260bf841e296dfa123df3c34c1, type: 3}
+  - {fileID: -549839044092732791, guid: 9d82e6517c814d3cac5734d6064632b0, type: 3}
+  - {fileID: -813690818316401628, guid: 9e4dc900ff42490893c72e7fa4000753, type: 3}
+  trapMaterial: {fileID: 2100000, guid: 34a68f5fd7d87b84586dba0c502e3b69, type: 2}
+  groundWithHoles: {fileID: 4800000, guid: 6f657a69d4c74012a615dffb566181e4, type: 3}
+  archer: {fileID: 5150960241027437646, guid: f4b36bf1bbe9ae4468f54f0395c810cc, type: 3}
