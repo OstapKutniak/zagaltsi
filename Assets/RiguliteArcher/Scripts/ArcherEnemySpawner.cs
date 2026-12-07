@@ -96,7 +96,10 @@ namespace Art.RiguliteArcher {
             enemy.Defeated += OnDefeated;
             // our own polish on top of the pack's animation (see ArcherEnemyPolish.cs)
             if (enemy is PackGel) enemy.gameObject.AddComponent<ArcherGelSplat>();
-            else if (enemy is PackWisp) enemy.gameObject.AddComponent<ArcherWispStrain>();
+            else if (enemy is PackWisp) {
+                enemy.gameObject.AddComponent<ArcherWispStrain>();
+                enemy.gameObject.AddComponent<ArcherWispFlame>();   // the Wisp as a piece of fire (ArcherWispFlame.cs)
+            }
             StartCoroutine(PopIn(enemy.transform));
             StartCoroutine(Flash(point, wisp ? _wispColor : _gelColor));
             enemy.gameObject.AddComponent<ArcherEnemyAudio>();

@@ -79,7 +79,7 @@ namespace Art.RiguliteArcher.Editor {
         /// keyword-free shaders the game finds by name (Shader.Find) and nothing in the build refers to
         private static readonly string[] AlwaysShaders = {
             "RiguliteArcher/Additive Glow", "RiguliteArcher/Alpha Sprite", "RiguliteArcher/Fog Of War",
-            "RiguliteArcher/Gem Glow Overlay", "RiguliteArcher/Menu Character", "RiguliteArcher/Menu Layer",
+            "RiguliteArcher/Gem Glow Overlay", "RiguliteArcher/Wisp Fire", "RiguliteArcher/Menu Character", "RiguliteArcher/Menu Layer",
             "RiguliteArcher/Menu Mask", "Sprites/Default",
         };
         private const string OccluderShader = "RiguliteArcher/Lit Occluder Cutout";
