@@ -53,6 +53,10 @@ AvatarMask:
     m_Weight: 1
   - m_Path: PlantTurret_Rig/root/stump/stem_01/stem_02/stem_03/head/eye.R
     m_Weight: 1
+  - m_Path: PlantTurret_Rig/root/stump/stem_01/stem_02/stem_03/head/eyelid.L
+    m_Weight: 1
+  - m_Path: PlantTurret_Rig/root/stump/stem_01/stem_02/stem_03/head/eyelid.R
+    m_Weight: 1
   - m_Path: PlantTurret_Rig/root/stump/stem_01/stem_02/stem_03/head/mouth
     m_Weight: 0
   - m_Path: PlantTurret_Rig/root/stump/stem_01/stem_02/stem_03/head/mouth/spit_socket
