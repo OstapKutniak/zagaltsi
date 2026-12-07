@@ -48,6 +48,11 @@ namespace Art.RiguliteArcher {
         [SerializeField, Range(0f, 1f)] private float _turretChance = 0.2f;
         [Tooltip("At most this many plant turrets in one room")]
         [SerializeField] private int _turretsPerRoom = 2;
+        [Tooltip("Chance that an enemy is a beetle tank (slow, 8 health, slams its claws, rolls at the archer)")]
+        [SerializeField, Range(0f, 1f)] private float _beetleChance = 0.15f;
+        [SerializeField] private int _beetlesPerRoom = 1;
+        [Tooltip("Beetles only from this room on")]
+        [SerializeField] private int _beetleFromRoom = 2;
         [Tooltip("Enemies get tougher with depth: this much more health (0.25 = +25%) for every room,\n"
             + "counting from the room below (the rooms before it have the prefabs' own health)")]
         [SerializeField] private float _healthGrowth = 0.25f;
@@ -522,11 +527,19 @@ namespace Art.RiguliteArcher {
             Vector3 me = transform.position;
             Room cur = _current;
             // test keys, only in the editor and in a build opened from this machine, never in the guest's game:
-            // N every enemy of the room falls, M steps through the open gate (into the gateway, then into the next room)
+            // N every enemy of the room falls, M steps through the open gate (into the gateway, then into the next room),
+            // B a beetle tank comes up 5 m in front of the archer
             if (ArcherNet.LocalBuild && !ArcherNet.Cosmetic && !ArcherControlsScroll.IsOpen) {
                 if (Input.GetKeyDown(KeyCode.N))
                     foreach (PackEnemy e in PackEnemy.All.ToArray())
                         if (e != null && !e.Dead) e.TakeHit(100000, Vector3.forward);
+                if (Input.GetKeyDown(KeyCode.B)) {
+                    if (_spawner == null) _spawner = GetComponent<ArcherEnemySpawner>();
+                    Vector3 ahead = transform.forward;
+                    ahead.y = 0f;
+                    PackEnemy beetle = _spawner != null ? _spawner.SpawnAt(4, me + ahead.normalized * 5f) : null;
+                    if (beetle != null) cur.Enemies.Add(beetle);
+                }
                 Room after = After(cur);
                 if (Input.GetKeyDown(KeyCode.M) && cur.Cleared && after != null && after.Built)
                     Teleport(cur.Revealed ? after.EntryPoint + Vector3.forward * 2.2f : cur.ExitPoint + Vector3.forward * 0.3f);
@@ -614,13 +627,16 @@ namespace Art.RiguliteArcher {
             if (_spawner == null) _spawner = GetComponent<ArcherEnemySpawner>();
             room.Wanted = Mathf.Max(1, EnemiesPerRoom * room.Plan.Index);
             List<Vector3> points = SpawnPoints(room, room.Wanted);
-            int turrets = 0;
+            int turrets = 0, beetles = 0;
             foreach (Vector3 point in points) {
                 if (_spawner != null) {
                     int kind = Random.value < _batChance ? 2 : Random.value < _wispChance ? 1 : 0;
                     if (kind != 2 && turrets < _turretsPerRoom && Random.value < _turretChance) {
                         kind = 3;
                         turrets++;
+                    } else if (kind != 2 && room.Plan.Index >= _beetleFromRoom && beetles < _beetlesPerRoom && Random.value < _beetleChance) {
+                        kind = 4;
+                        beetles++;
                     }
                     float health = 1f + Mathf.Max(0f, _healthGrowth) * Mathf.Max(0, room.Plan.Index - _healthGrowthFromRoom + 1);
                     PackEnemy e;
@@ -762,9 +778,10 @@ namespace Art.RiguliteArcher {
                 _root.SetParent(parent, false);
                 _root.position = at;
                 _veilMat = d.Glow(d._veilTex, d._sealedColor, 0f);
+                // the veil fills the arch's own opening, not a square: the arch's top falls away to the sides
+                // (2 m in the middle, 1.4 m at 0.9 m out), and a 1.9 x 1.84 quad stuck its corners out above the stone
                 _veil = ArcherStaff.Quad("Veil", _root, _veilMat, 1f);
-                _veil.localPosition = new Vector3(0f, 0.92f, 0f);
-                _veil.localScale = new Vector3(1.9f, 1.84f, 1f);
+                _veil.GetComponent<MeshFilter>().sharedMesh = ArchVeil();
                 _signMat = d.Glow(d._runeRingTex != null ? d._runeRingTex : d._ringTex, d._sealedColor, 0f);
                 _sign = ArcherStaff.Quad("Sign", _root, _signMat, 1.15f);
                 _sign.localPosition = new Vector3(0f, 0.95f, -0.03f);
@@ -782,7 +799,7 @@ namespace Art.RiguliteArcher {
                 var shape = _motes.shape;
                 shape.enabled = true;
                 shape.shapeType = ParticleSystemShapeType.SingleSidedEdge;   // a line across the threshold, throwing up
-                shape.radius = 0.9f;
+                shape.radius = 0.5f;   // inside the 1.16 m opening
                 var em = _motes.emission;
                 em.rateOverTime = 0f;
                 _motes.transform.localPosition = new Vector3(0f, 0.05f, 0f);
@@ -800,6 +817,38 @@ namespace Art.RiguliteArcher {
                 _seal = _sealTo = 1f;
                 _show = _showTo = sealedNow ? 1f : 0f;
                 Tick(0f);
+            }
+
+            // the opening of Gateway_Arch_A (measured on the mesh): straight jambs 0.58 m from the middle up to
+            // 1.01 m, then a half circle of the same radius, top at 1.59 m. The veil goes 2 cm into the stone all
+            // round, so no gap shows; u runs across, v up over the full height, as on the old quad.
+            private const float OpeningHalf = 0.6f, OpeningSpring = 1.01f;
+            private static Mesh _archVeil;
+
+            private static Mesh ArchVeil() {
+                if (_archVeil != null) return _archVeil;
+                const int n = 24;
+                float top = OpeningSpring + OpeningHalf;
+                var v = new Vector3[(n + 1) * 2];
+                var uv = new Vector2[v.Length];
+                var tri = new int[n * 6];
+                for (int i = 0; i <= n; i++) {
+                    float x = Mathf.Lerp(-OpeningHalf, OpeningHalf, i / (float)n);
+                    float y = OpeningSpring + Mathf.Sqrt(Mathf.Max(0f, OpeningHalf * OpeningHalf - x * x));
+                    float u = i / (float)n;
+                    v[i * 2] = new Vector3(x, 0f, 0f);
+                    v[i * 2 + 1] = new Vector3(x, y, 0f);
+                    uv[i * 2] = new Vector2(u, 0f);
+                    uv[i * 2 + 1] = new Vector2(u, y / top);
+                    if (i == n) break;
+                    int k = i * 6, b = i * 2;
+                    tri[k] = b; tri[k + 1] = b + 1; tri[k + 2] = b + 2;
+                    tri[k + 3] = b + 2; tri[k + 4] = b + 1; tri[k + 5] = b + 3;
+                }
+                _archVeil = new Mesh { name = "ArcherGateVeil", vertices = v, uv = uv, triangles = tri, hideFlags = HideFlags.HideAndDontSave };
+                _archVeil.RecalculateNormals();
+                _archVeil.RecalculateBounds();
+                return _archVeil;
             }
 
             /// the room is cleared: flare, and the veil thins into a green shimmer

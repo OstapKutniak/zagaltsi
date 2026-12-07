@@ -20,12 +20,15 @@ namespace Art.RiguliteArcher {
         [SerializeField] private PackEnemy _batPrefab;
         [Tooltip("Our fourth enemy (P_RiguliteArcher_Turret)")]
         [SerializeField] private PackEnemy _turretPrefab;
+        [Tooltip("Our fifth enemy (P_RiguliteArcher_Beetle)")]
+        [SerializeField] private PackEnemy _beetlePrefab;
         [Tooltip("Spawned enemies notice the archer from anywhere in the room and don't give up the chase")]
         [SerializeField] private float _huntRadius = 60f;
         [SerializeField] private Color _gelColor = new(0.3f, 1f, 0.72f);
         [SerializeField] private Color _wispColor = new(0.72f, 0.38f, 1f);
         [SerializeField] private Color _batColor = new(0.62f, 0.22f, 1f);
         [SerializeField] private Color _turretColor = new(0.45f, 1f, 0.2f);
+        [SerializeField] private Color _beetleColor = new(1f, 0.6f, 0.18f);
 
         [System.NonSerialized] private bool _warned;
         [System.NonSerialized] private Transform _nursery;
@@ -53,7 +56,8 @@ namespace Art.RiguliteArcher {
         /// every enemy that comes (enemy, kind asked for, point, health factor): the host's game tells the guest's
         public static event System.Action<PackEnemy, int, Vector3, float> Spawned;
 
-        /// 0 - a Gel, 1 - a Wisp, 2 - a bat, 3 - a plant turret (a Wisp instead, if ours hasn't been set up in this project).
+        /// 0 - a Gel, 1 - a Wisp, 2 - a bat, 3 - a plant turret, 4 - a beetle tank (a Wisp instead of one of ours that
+        /// hasn't been set up in this project).
         public PackEnemy SpawnAt(int kind, Vector3 point, float health = 1f) {
             PackEnemy e = Spawn(kind, point, health);
             if (e != null) Spawned?.Invoke(e, kind, point, health);
@@ -61,6 +65,11 @@ namespace Art.RiguliteArcher {
         }
 
         private PackEnemy Spawn(int kind, Vector3 point, float health) {
+            if (kind == 4) {
+                PackEnemy beetle = SpawnBeetle(point, health);
+                if (beetle != null) return beetle;
+                kind = 1;
+            }
             if (kind == 3) {
                 PackEnemy turret = SpawnTurret(point, health);
                 if (turret != null) return turret;
@@ -150,6 +159,30 @@ namespace Art.RiguliteArcher {
             enemy.Defeated += OnDefeated;
             StartCoroutine(Flash(point, _turretColor));
             return enemy;   // it makes its own sounds (ArcherPlantTurretEnemy)
+        }
+
+        /// The beetle tank: a pop and a ring of orange light, like the pack's enemies.
+        private PackEnemy SpawnBeetle(Vector3 point, float health) {
+            if (_beetlePrefab == null) {
+                var kit = Resources.Load<ArcherRoomKit>("ArcherRoomKit");
+                if (kit != null) _beetlePrefab = kit.beetle;
+#if UNITY_EDITOR
+                if (_beetlePrefab == null)
+                    _beetlePrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<PackEnemy>("Assets/RiguliteArcher/Prefabs/P_RiguliteArcher_Beetle.prefab");
+#endif
+            }
+            if (_beetlePrefab == null)
+                return null;
+            Vector3 look = transform.position - point;
+            look.y = 0f;
+            Quaternion rot = look.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(look, Vector3.up) : Quaternion.identity;
+            PackEnemy enemy = Make(_beetlePrefab, point, rot, health);
+            enemy.aggroRadius = Mathf.Max(enemy.aggroRadius, _huntRadius);
+            enemy.Defeated += OnDefeated;
+            StartCoroutine(PopIn(enemy.transform));
+            StartCoroutine(Flash(point, _beetleColor));
+            ArcherAudio.Play("spawn", point, 1f, 0.7f);
+            return enemy;   // it makes its own sounds (ArcherBeetleEnemy)
         }
 
         private void OnDefeated(PackEnemy enemy) {

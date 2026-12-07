@@ -84,3 +84,4 @@ MonoBehaviour:
   wisp: {fileID: 1192962254622432195, guid: 4b3b612f6183ebe4c98ab500b1691080, type: 3}
   bat: {fileID: 1300091526021731577, guid: 71d5bd3d6d8078245b277ea7176d2ec7, type: 3}
   turret: {fileID: 6714037155496372117, guid: a15e06dc19af1c247a5cd68d91c4209e, type: 3}
+  beetle: {fileID: 7959902633948718737, guid: 180d989312ca5804cb8c93fe80d84402, type: 3}

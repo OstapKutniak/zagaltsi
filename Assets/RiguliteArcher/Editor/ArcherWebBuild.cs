@@ -28,6 +28,7 @@ namespace Art.RiguliteArcher.Editor {
             ArcherJumpSetup.Run();
             ArcherStaffSetup.Run();
             ArcherPlantTurretSetup.RunFromMenu();
+            ArcherBeetleSetup.RunFromMenu();
             ArcherTrapSetup.Run();
             ArcherTrapSetup.Run();   // the first call may only fix the importers and reimport
             ArcherDungeonSetup.Run();

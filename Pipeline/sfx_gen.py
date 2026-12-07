@@ -1030,6 +1030,85 @@ save("plant_die", plant_die(), 0.6)
 save("plant_dig", plant_dig(), 0.5)
 save("plant_emerge", plant_emerge(), 0.6)
 
+# ------------------------------------------------------------------ the beetle tank (heavy chitin; outdoors on grass)
+def chitin(d, f1=1600, f2=5000, tau=0.012, body=620.0):
+    """A hard shell knocked: a short bright clack with a hollow ring under it."""
+    click = burst(d, f1, f2, tau, 0.0004)
+    hollow = add(osc(np.full(n_(d), body)) * decay(d, 0.022, 0.0005), 0.5 * osc(np.full(n_(d), body * 1.83)) * decay(d, 0.012, 0.0005))
+    return add(click, 0.45 * hollow)
+
+def beetle_step():
+    # one of six heavy feet: a dull press into the turf and the tick of a chitin tip
+    return lp(place((stomp(0.45), 0, 0.7), (chitin(0.06, 1300, 3800, 0.007, 540), 0.0, 0.3)), 3400)
+
+def beetle_windup():
+    # it rears up: the plates grind against each other, the claws go up through the air
+    grind = creak(0.55, 260, 520, (60, 110), 5.0)
+    lift = whoosh(0.5, 180, 650, 320, q=0.9, attack=0.75)
+    return place((grind, 0, 0.7), (lift, 0.05, 0.5), (chitin(0.07), 0.06, 0.35), (chitin(0.07, body=700), 0.3, 0.3))
+
+def beetle_slam():
+    # both claws come down: a heavy blow into the ground, the turf bursts, the shell rattles
+    blow = thump(0.45, 95, 36, 0.1, drop=0.025, drive=1.7)
+    earth = soil(0.35, 0.07, 2200)
+    crack = burst(0.06, 500, 3200, 0.012, 0.0004)
+    rattle = crackle(0.3, 90, 1200, 4800, 0.003) * decay(0.3, 0.08, 0.005)
+    return place((blow, 0, 1.0), (earth, 0.004, 0.7), (crack, 0, 0.5), (chitin(0.08, body=480), 0.0, 0.4), (rattle, 0.03, 0.35))
+
+def beetle_curl():
+    # it curls into a ball: plate after plate clacks shut, a creak through them
+    plates = place(*[(chitin(0.07, 1400 + 200 * i, 4800, 0.01, 560 + 60 * i), 0.07 * i, 0.8 - 0.1 * i) for i in range(4)])
+    fold = creak(0.4, 520, 300, (50, 90), 5.0)
+    air = whoosh(0.35, 250, 900, 400, q=0.9, attack=0.5)
+    return place((fold, 0, 0.45), (air, 0.02, 0.35), (plates, 0.12, 1.0))
+
+def beetle_roll():
+    # the ball rolling fast over grass (a loop, 1 s): a low rumble that bumps four times a second, grass and pebbles
+    d = 1.0
+    t = tt(d)
+    bump = 0.65 + 0.35 * np.sin(2 * np.pi * 4.0 * t) ** 2
+    rumble = lp(noise(d), 220) * bump * 2.5
+    grass = bp(noise(d), 400, 2600) * (0.55 + 0.45 * np.sin(2 * np.pi * 8.0 * t + 1.0) ** 2)
+    stones = crackle(d, 30, 900, 3800, 0.003)
+    x = rumble + 0.35 * grass + 0.3 * stones
+    k = n_(0.05)   # the ends blended into each other: no click at the seam
+    x[:k] = x[:k] * np.linspace(0, 1, k) + x[-k:] * np.linspace(1, 0, k)
+    return x[:-k]
+
+def beetle_bonk():
+    # the ball runs into something: a hollow heavy knock, the shell rings, dust
+    knock = thump(0.35, 150, 55, 0.07, drop=0.02, drive=1.5)
+    ring = chitin(0.2, 1000, 4200, 0.02, 430)
+    return place((knock, 0, 1.0), (ring, 0, 0.6), (soil(0.25, 0.05, 2000), 0.005, 0.45))
+
+def beetle_uncurl():
+    # the plates open again, one after another, and it lands on its feet
+    plates = place(*[(chitin(0.06, 1800 - 150 * i, 4600, 0.009, 760 - 50 * i), 0.06 * i, 0.55) for i in range(4)])
+    return place((creak(0.35, 300, 560, (50, 90), 5.0), 0, 0.4), (plates, 0.05, 0.9), (stomp(0.5), 0.3, 0.5))
+
+def beetle_hit():
+    # an arrow on the shell: a hard hollow tock, a little rattle
+    return place((chitin(0.14, 1200, 5200, 0.016, 520), 0, 1.0), (thump(0.1, 180, 110, 0.02), 0, 0.4),
+                 (crackle(0.12, 60, 1500, 5000, 0.002) * decay(0.12, 0.04, 0.003), 0.01, 0.25))
+
+def beetle_die():
+    # Beetle_Death: it rears, flips onto its back (down at 0.6 s), the legs twitch (0.87-1.27 s) and give in
+    groan = creak(0.5, 420, 200, (40, 80), 4.0)
+    over = whoosh(0.4, 250, 900, 380, q=0.9, attack=0.5)
+    down = add(thump(0.35, 120, 45, 0.07, drive=1.5), 0.7 * chitin(0.18, 900, 3800, 0.02, 400))
+    twitch = [(chitin(0.05, 2000, 5200, 0.006, 900 + 80 * i), t0, 0.35 - 0.05 * i) for i, t0 in enumerate((0.87, 0.93, 1.03, 1.13, 1.27))]
+    return place((groan, 0, 0.5), (over, 0.25, 0.4), (down, 0.6, 1.0), (rustle(0.3, 300, 2000, 0.01, 0.08), 0.6, 0.4), *twitch)
+
+save("beetle_step", beetle_step(), 0.45)
+save("beetle_windup", beetle_windup(), 0.5)
+save("beetle_slam", beetle_slam(), 0.85)
+save("beetle_curl", beetle_curl(), 0.55)
+save("beetle_roll", beetle_roll(), 0.5, tail_fade=0.0005, loop=True)
+save("beetle_bonk", beetle_bonk(), 0.75)
+save("beetle_uncurl", beetle_uncurl(), 0.5)
+save("beetle_hit", beetle_hit(), 0.55)
+save("beetle_die", beetle_die(), 0.65)
+
 with open(os.path.join(OUT, "_levels.txt"), "w") as f:
     for name, d, peak, rms in levels:
         f.write("%-18s %5.2f s  peak %.2f  rms %.3f\n" % (name, d, peak, rms))

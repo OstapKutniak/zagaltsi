@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!319 &31900000
+AvatarMask:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: AM_RiguliteBeetle_Eyes
+  m_Mask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
+  m_Elements:
+  - m_Path: 
+    m_Weight: 0
+  - m_Path: Beetle_Rig
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/eye.L
+    m_Weight: 1
+  - m_Path: Beetle_Rig/root/body/eye.R
+    m_Weight: 1
+  - m_Path: Beetle_Rig/root/body/jaw
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_back_01.L
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_back_01.L/claw_back.L
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_back_01.R
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_back_01.R/claw_back.R
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_front_01.L
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_front_01.L/claw_front.L
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_front_01.R
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_front_01.R/claw_front.R
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_mid_01.L
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_mid_01.L/foot_mid.L
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_mid_01.R
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/leg_mid_01.R/foot_mid.R
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/shell
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/shell/shell_back
+    m_Weight: 0
+  - m_Path: Beetle_Rig/root/body/shell/shell_front
+    m_Weight: 0
+  - m_Path: Beetle_Tank
+    m_Weight: 0
